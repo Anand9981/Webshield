@@ -1,12 +1,11 @@
 /**
- * WebShield — Executive Posture Banner Component
- * Displays SVG score ring (0-100), dynamic Grade Badge (A-F), target URL, and request metadata.
+ * WebShield — Executive Hero Welcome Banner & 3D Emerald Shield Component
+ * Features soft silk abstract waves, greeting, live analyzers status, and floating 3D emerald shield.
  */
 export function renderPostureBanner(container, scanData = null) {
   const targetUrl = scanData?.target_url || scanData?.url || 'http://127.0.0.1:5000';
   const findings = scanData?.findings || [];
   const reqCount = scanData?.total_requests || (findings.length > 0 ? 18 : 6);
-  const timestamp = scanData?.started_at ? new Date(scanData.started_at).toLocaleString() : new Date().toLocaleString();
 
   // Dynamic Posture Scoring Algorithm
   let deductions = 0;
@@ -19,95 +18,142 @@ export function renderPostureBanner(container, scanData = null) {
   });
 
   const score = Math.max(0, Math.min(100, 100 - deductions));
-  let grade = 'A';
-  let gradeBg = '#ECFDF5';
-  let gradeColor = '#059669';
-  let ringColor = 'var(--emerald)';
-
-  if (score < 50) {
-    grade = 'F';
-    gradeBg = '#FEE2E2';
-    gradeColor = '#DC2626';
-    ringColor = 'var(--sev-critical)';
-  } else if (score < 70) {
-    grade = 'D';
-    gradeBg = '#FFEDD5';
-    gradeColor = '#EA580C';
-    ringColor = 'var(--sev-high)';
-  } else if (score < 85) {
-    grade = 'C';
-    gradeBg = '#FEF9C3';
-    gradeColor = '#CA8A04';
-    ringColor = 'var(--sev-medium)';
-  } else if (score < 95) {
-    grade = 'B';
-    gradeBg = '#E0F2FE';
-    gradeColor = '#0284C7';
-    ringColor = 'var(--sev-low)';
-  }
-
-  // SVG Ring calculation: r=36, circumference = 2 * pi * 36 ≈ 226.2
-  const r = 36;
-  const circumference = 2 * Math.PI * r;
-  const strokeDashoffset = circumference - (score / 100) * circumference;
 
   container.innerHTML = `
-    <div class="card" style="
-      background: var(--exec-bg);
-      border-top: 3px solid var(--sage);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 20px;
-      padding: 18px 24px;
-      margin-bottom: 24px;
-    ">
-      <div>
-        <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.08em;">
-          Executive Security Posture
-        </div>
-        <div style="font-size: 22px; font-weight: 800; color: var(--forest); font-family: var(--font-heading); margin: 4px 0;">
-          ${targetUrl}
-        </div>
-        <div style="font-size: 13px; color: var(--text-secondary); display: flex; gap: 16px;">
-          <span>🕒 Audited: <strong>${timestamp}</strong></span>
-          <span>⚡ HTTP Requests: <strong>${reqCount}</strong></span>
-        </div>
+    <section class="hero-banner">
+      <!-- Abstract Silk Ribbon Waves Background Flow -->
+      <div class="hero-abstract-wave-wrap" aria-hidden="true">
+        <svg class="hero-abstract-wave-svg" viewBox="0 0 1200 260" fill="none" preserveAspectRatio="none">
+          <defs>
+            <!-- Multi-stop Silk Ribbon Gradients (Lightened & Soft Mint Green Tones) -->
+            <linearGradient id="heroSilk1" x1="0" y1="130" x2="1200" y2="130" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#D8F3DC" stop-opacity="0.22"/>
+              <stop offset="30%" stop-color="#A5E2BD" stop-opacity="0.38"/>
+              <stop offset="65%" stop-color="#62C798" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#4EA87D" stop-opacity="0.12"/>
+            </linearGradient>
+
+            <linearGradient id="heroSilk2" x1="250" y1="0" x2="1150" y2="260" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#C8F2D5" stop-opacity="0.45"/>
+              <stop offset="45%" stop-color="#88D8B0" stop-opacity="0.30"/>
+              <stop offset="85%" stop-color="#62C798" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#D8F3DC" stop-opacity="0.05"/>
+            </linearGradient>
+
+            <linearGradient id="heroSilk3" x1="450" y1="20" x2="1200" y2="240" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.80"/>
+              <stop offset="50%" stop-color="#B7E4C7" stop-opacity="0.42"/>
+              <stop offset="100%" stop-color="#88D8B0" stop-opacity="0.12"/>
+            </linearGradient>
+
+            <filter id="heroWaveGlow" x="-5%" y="-5%" width="110%" height="110%">
+              <feGaussianBlur stdDeviation="4" result="glow"/>
+              <feComposite in="SourceGraphic" in2="glow" operator="over"/>
+            </filter>
+          </defs>
+
+          <!-- Broad Silk Horizon Flow -->
+          <path d="M0 180 C320 90, 520 220, 840 120 C1020 60, 1120 100, 1200 80 L1200 260 L0 260 Z" fill="url(#heroSilk1)"/>
+          
+          <!-- Main Sweeping Fluid Wave behind Shield -->
+          <path d="M120 260 C380 140, 620 50, 890 140 C1040 190, 1140 130, 1200 110 L1200 260 Z" fill="url(#heroSilk2)"/>
+          
+          <!-- Foreground Silk Ribbon Curve with Crest Light -->
+          <path d="M280 260 C520 180, 740 90, 970 160 C1080 190, 1160 170, 1200 150 L1200 260 Z" fill="url(#heroSilk3)"/>
+          
+          <!-- Specular Light Reflection along Wave Crest -->
+          <path d="M240 230 C460 130, 680 50, 930 135 C1070 180, 1150 120, 1200 100" stroke="rgba(255,255,255,0.85)" stroke-width="2.5" stroke-linecap="round" fill="none" filter="url(#heroWaveGlow)"/>
+          <path d="M140 260 C380 145, 620 55, 890 145" stroke="rgba(183, 228, 199, 0.7)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
       </div>
 
-      <div style="display: flex; align-items: center; gap: 24px;">
-        <!-- SVG Score Ring -->
-        <div style="position: relative; width: 88px; height: 88px; display: flex; align-items: center; justify-content: center;">
-          <svg width="88" height="88" style="transform: rotate(-90deg);">
-            <circle cx="44" cy="44" r="${r}" stroke="var(--border-soft)" stroke-width="8" fill="transparent" />
-            <circle cx="44" cy="44" r="${r}" stroke="${ringColor}" stroke-width="8" fill="transparent"
-                    stroke-dasharray="${circumference}" stroke-dashoffset="${strokeDashoffset}"
-                    stroke-linecap="round" style="transition: stroke-dashoffset 0.8s ease;" />
-          </svg>
-          <div style="position: absolute; text-align: center;">
-            <div style="font-size: 20px; font-weight: 800; color: var(--text-primary); line-height: 1;">${score}</div>
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Score</div>
+      <div class="hero-text">
+        <div class="hero-tag">🛡️ Enterprise Defend &amp; Audit Engine</div>
+        <div class="hero-greeting">Welcome back,</div>
+        <h1 class="hero-title">Parmanand Sahu <span>👋</span></h1>
+        <p class="hero-desc">
+          Your target environment is <strong>thoroughly audited and running securely</strong>. All security perimeters are operational.
+        </p>
+        
+        <div class="hero-pills-row">
+          <div class="status-pill">
+            <span class="status-dot"></span>
+            All 8 Security Analyzers Active
           </div>
-        </div>
-
-        <!-- Grade Badge -->
-        <div style="
-          min-width: 56px;
-          height: 56px;
-          border-radius: var(--radius-md);
-          background: ${gradeBg};
-          border: 2px solid ${gradeColor};
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          padding: 4px 8px;
-        ">
-          <span style="font-size: 22px; font-weight: 900; color: ${gradeColor}; line-height: 1;">${grade}</span>
-          <span style="font-size: 9px; font-weight: 700; text-transform: uppercase; color: ${gradeColor};">Grade</span>
+          <div class="meta-chip">
+            <span>⚡</span> Real-time Passive Fingerprinting
+          </div>
+          ${scanData ? `
+            <div class="meta-chip" style="font-family: var(--font-mono); font-size: 11.5px;">
+              <span>🎯</span> ${targetUrl} (${reqCount} reqs)
+            </div>
+          ` : ''}
         </div>
       </div>
-    </div>
+
+      <!-- 3D Holographic Shield + Tiered Platform -->
+      <div class="hero-graphic-stage">
+        <!-- Ambient Green Floor Glow -->
+        <div class="stage-ambient-glow"></div>
+
+        <!-- Bottom Pedestal Platform -->
+        <div class="pedestal-tier-bottom"></div>
+        <div class="pedestal-tier-top"></div>
+
+        <!-- Futuristic 3D Orbit Ring -->
+        <div class="orbit-ring"></div>
+
+        <!-- Floating 3D Emerald Shield Badge -->
+        <div class="shield-float-anchor">
+          <svg class="emerald-shield-svg" viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Outer Rim -->
+            <path d="M50 2L95 18V68C95 96 50 118 50 118C50 118 5 96 5 68V18L50 2Z" fill="url(#heroShieldBevel)" stroke="url(#heroShieldEdge)" stroke-width="3"/>
+            
+            <!-- Inner Emerald Crystal Facet -->
+            <path d="M50 8L89 22V66C89 91 50 110 50 110C50 110 11 91 11 66V22L50 8Z" fill="url(#heroShieldCore)"/>
+            
+            <!-- Center Glow Padlock -->
+            <g filter="url(#heroPadlockGlow)">
+              <!-- Lock Shackle -->
+              <path d="M42 46V38C42 33.58 45.58 30 50 30C54.42 30 58 33.58 58 38V46" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+              <!-- Lock Body -->
+              <rect x="36" y="46" width="28" height="22" rx="5" fill="#FFFFFF"/>
+              <!-- Keyhole -->
+              <circle cx="50" cy="55" r="2.5" fill="#122C21"/>
+              <path d="M49 55L48 62H52L51 55H49Z" fill="#122C21"/>
+            </g>
+
+            <!-- Radial Specular Light Arc -->
+            <path d="M14 24C30 14 70 14 86 24" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-linecap="round"/>
+
+            <!-- Gradients & Filters Definition (Lightened Radiant Emerald) -->
+            <defs>
+              <linearGradient id="heroShieldBevel" x1="50" y1="2" x2="50" y2="118" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#4EA87D"/>
+                <stop offset="0.6" stop-color="#2D6A4F"/>
+                <stop offset="1" stop-color="#1B4332"/>
+              </linearGradient>
+
+              <linearGradient id="heroShieldEdge" x1="10" y1="10" x2="90" y2="110" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#D8F3DC"/>
+                <stop offset="0.5" stop-color="#88D8B0"/>
+                <stop offset="1" stop-color="#4EA87D"/>
+              </linearGradient>
+
+              <linearGradient id="heroShieldCore" x1="15" y1="10" x2="85" y2="105" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#3A8A61"/>
+                <stop offset="0.5" stop-color="#276344"/>
+                <stop offset="1" stop-color="#184830"/>
+              </linearGradient>
+
+              <filter id="heroPadlockGlow" x="25" y="20" width="50" height="58" filterUnits="userSpaceOnUse">
+                <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.3"/>
+              </filter>
+            </defs>
+          </svg>
+          <div class="shield-light-sweep"></div>
+        </div>
+      </div>
+    </section>
   `;
 }

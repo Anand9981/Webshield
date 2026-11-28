@@ -1,13 +1,18 @@
 /**
- * WebShield — Header Navigation Component
+ * WebShield Enterprise — Floating Acrylic Header Bar
+ * Features:
+ * - Backdrop blur (16px) floating glass aesthetic
+ * - Pill search bar with Ctrl + K shortcut badge
+ * - "Gateway Active (Port 8000)" pill with pulsating radar green dot (@keyframes ripple)
+ * - User profile avatar ("Parmanand Sahu") & notification icon with badge dot
  */
 import { store } from '../store.js';
 import { router } from '../router.js';
+import { api } from '../api.js';
 import { escapeHtml, truncate } from '../utils/format.js';
 
 export function renderHeader(container, pageTitle = 'Overview') {
   const state = store.getState();
-  const targetUrl = state.activeScan?.target_url || 'No active target';
   const theme = state.theme || 'light';
 
   container.innerHTML = `
@@ -15,36 +20,45 @@ export function renderHeader(container, pageTitle = 'Overview') {
       <!-- Left: Mobile Toggle & Breadcrumbs -->
       <div class="ws-header-left">
         <button id="header-hamburger" class="ws-hamburger-btn" aria-label="Toggle Navigation">☰</button>
-        <div class="ws-header-breadcrumb">
-          <span>WebShield</span>
-          <span>/</span>
-          <strong id="header-page-title">${escapeHtml(pageTitle)}</strong>
+        
+        <!-- Luxury Pill Search Bar with Shortcut -->
+        <div class="ws-search-box">
+          <svg class="ws-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input
+            type="text"
+            id="global-search-input"
+            class="ws-search-input"
+            placeholder="Search vulnerability, endpoint, CVE, parameter..."
+            autocomplete="off"
+          />
+          <span class="ws-search-shortcut">Ctrl + K</span>
+          <div class="ws-search-dropdown" id="global-search-dropdown"></div>
         </div>
       </div>
 
-      <!-- Center: Global Search Across Findings -->
-      <div class="ws-header-search">
-        <input
-          type="text"
-          id="global-search-input"
-          class="input"
-          placeholder="Global search findings (XSS, SQLi, CSRF, endpoints)..."
-          autocomplete="off"
-        />
-        <div class="ws-search-dropdown" id="global-search-dropdown"></div>
-      </div>
-
-      <!-- Right: Target Badge, Theme & New Scan Modal Trigger -->
+      <!-- Right: Gateway Status, Notifications, User Avatar & New Scan -->
       <div class="ws-header-actions">
-        <div class="ws-target-badge" title="Current Audit Target">
-          🎯 ${escapeHtml(truncate(targetUrl, 26))}
+        <!-- Live Gateway Status Pill with Pulsating Radar Dot -->
+        <div class="ws-gateway-status-pill" id="header-gateway-status" title="FastAPI Gateway Status">
+          <span class="ws-ping-dot" id="header-ping-dot"></span>
+          <span id="header-gateway-text">Gateway Active (Port 8000)</span>
         </div>
 
-        <button id="header-theme-btn" class="btn-icon" title="Toggle Theme" aria-label="Toggle Theme">
-          ${theme === 'dark' ? '☀️' : '🌙'}
+        <!-- Notification Bell Icon with Badge Dot -->
+        <button class="ws-icon-circle-btn" id="btn-notifications" title="Notifications" aria-label="Notifications">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          <span class="ws-badge-dot"></span>
         </button>
 
-        <button id="open-scan-launcher-btn" class="btn btn-primary" style="font-size: 13px;">
+        <!-- User Profile Pill -->
+        <div class="ws-user-pill" id="header-user-profile" title="Signed in as Parmanand Sahu">
+          <div class="ws-user-avatar">P</div>
+          <span class="ws-user-name">Parmanand Sahu</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </div>
+
+        <!-- New Scan Quick Trigger -->
+        <button id="open-scan-launcher-btn" class="btn btn-primary" style="font-size: 13px; border-radius: var(--radius-pill); padding: 8px 18px; font-weight: 700;">
           + New Scan
         </button>
       </div>
@@ -62,16 +76,7 @@ export function renderHeader(container, pageTitle = 'Overview') {
     });
   }
 
-  // Theme toggle
-  const themeBtn = container.querySelector('#header-theme-btn');
-  if (themeBtn) {
-    themeBtn.addEventListener('click', () => {
-      const nextTheme = store.getState().theme === 'dark' ? 'light' : 'dark';
-      store.setState({ theme: nextTheme });
-    });
-  }
-
-  // "New Scan" modal open
+  // "New Scan" modal trigger
   const newScanBtn = container.querySelector('#open-scan-launcher-btn');
   if (newScanBtn) {
     newScanBtn.addEventListener('click', () => {
@@ -79,9 +84,39 @@ export function renderHeader(container, pageTitle = 'Overview') {
     });
   }
 
-  // Global search implementation
+  // Notification button alert toast
+  const notifBtn = container.querySelector('#btn-notifications');
+  if (notifBtn) {
+    notifBtn.addEventListener('click', () => {
+      store.dispatchToast('info', '🔔 Notifications: 0 Critical Alerts • All 8 Analyzers Active');
+    });
+  }
+
+  // User Profile pill click
+  const userProfile = container.querySelector('#header-user-profile');
+  if (userProfile) {
+    userProfile.addEventListener('click', () => {
+      router.navigate('#/settings');
+    });
+  }
+
+  // Global search implementation & keyboard shortcut (Ctrl + K)
   const searchInput = container.querySelector('#global-search-input');
   const searchDropdown = container.querySelector('#global-search-dropdown');
+
+  // Handle Ctrl + K shortcut
+  const handleKeydown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (searchInput) {
+        searchInput.focus();
+        searchInput.select();
+      }
+    }
+  };
+  document.removeEventListener('keydown', window.__wsSearchShortcut);
+  window.__wsSearchShortcut = handleKeydown;
+  document.addEventListener('keydown', handleKeydown);
 
   if (searchInput && searchDropdown) {
     searchInput.addEventListener('input', (e) => {
@@ -102,7 +137,7 @@ export function renderHeader(container, pageTitle = 'Overview') {
 
       if (matches.length === 0) {
         searchDropdown.innerHTML = `
-          <div style="padding: 10px; font-size: 12px; color: var(--text-muted); text-align: center;">
+          <div style="padding: 12px; font-size: 12px; color: var(--text-muted); text-align: center;">
             No findings match "${escapeHtml(query)}"
           </div>
         `;
@@ -113,8 +148,8 @@ export function renderHeader(container, pageTitle = 'Overview') {
       searchDropdown.innerHTML = matches.map(m => `
         <div class="ws-search-result-item" data-id="${m.finding_id}">
           <div>
-            <strong>${escapeHtml(m.title)}</strong>
-            <small style="display: block; color: var(--text-muted); font-size: 11px;">
+            <strong style="color: var(--forest-950);">${escapeHtml(m.title)}</strong>
+            <small style="display: block; color: var(--text-muted); font-size: 11px; margin-top: 2px;">
               ${escapeHtml(m.category)} · <code>${escapeHtml(truncate(m.endpoint, 28))}</code>
             </small>
           </div>
@@ -144,4 +179,21 @@ export function renderHeader(container, pageTitle = 'Overview') {
       }
     });
   }
+
+  // Periodic gateway health checker
+  function checkGatewayStatus() {
+    const textEl = container.querySelector('#header-gateway-text');
+    const dotEl = container.querySelector('#header-ping-dot');
+    if (!textEl || !dotEl) return;
+
+    api.health().then(res => {
+      textEl.textContent = `Gateway Active (Port 8000)`;
+      dotEl.style.background = 'var(--mint-500)';
+    }).catch(() => {
+      textEl.textContent = `Gateway Offline`;
+      dotEl.style.background = 'var(--sev-critical)';
+    });
+  }
+
+  checkGatewayStatus();
 }

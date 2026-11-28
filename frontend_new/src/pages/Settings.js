@@ -41,7 +41,7 @@ export function renderSettings(container) {
         </div>
 
         <div style="background: var(--bg-subtle); padding: 12px; border-radius: var(--radius-md); font-size: 12px; color: var(--text-secondary); border: 1px solid var(--border-soft);">
-          <strong>Active Theme Tokens:</strong> Primary: <code>#1B4332</code> · Accent: <code>#52B788</code> · Alabaster: <code>#FAF9F6</code>
+          <strong>Active Theme Tokens:</strong> Deep Forest: <code>#122C21</code> · Mint Accents: <code>#62C798</code>, <code>#88D8B0</code> · Alabaster: <code>#F6F8F4</code>
         </div>
       </div>
 

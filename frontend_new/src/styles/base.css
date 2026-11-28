@@ -1,5 +1,5 @@
 /* ============================================================================
-   Base Styles & Reset
+   WebShield Enterprise — Base Styles, Resets & Ambient Silk Watermark
    ============================================================================ */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -8,26 +8,74 @@
 }
 
 html, body {
-  height: 100%;
+  min-height: 100vh;
   font-family: var(--font-body);
   color: var(--text-main);
   background-color: var(--bg-canvas);
-  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
-  background-size: 20px 20px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Ambient Silk Watermark Layer on Viewport Background */
+body::before {
+  content: '';
+  position: fixed;
+  top: -80px;
+  right: -80px;
+  width: 750px;
+  height: 550px;
+  background: radial-gradient(circle, rgba(136, 216, 176, 0.22) 0%, rgba(98, 199, 152, 0.10) 45%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  bottom: -100px;
+  left: 280px;
+  width: 600px;
+  height: 450px;
+  background: radial-gradient(ellipse, rgba(216, 243, 220, 0.35) 0%, rgba(183, 228, 199, 0.15) 50%, transparent 75%);
+  pointer-events: none;
+  z-index: 0;
 }
 
 #app {
   min-height: 100vh;
   display: flex;
+  position: relative;
+  z-index: 1;
 }
 
+/* Custom Luxury Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CCD9C9;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9DB499;
+}
+
+/* Typography Hierarchy */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
-  color: var(--text-primary);
-  font-weight: 700;
-  line-height: 1.25;
+  color: var(--forest-950);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 h1 { font-size: 28px; }
@@ -36,23 +84,25 @@ h3 { font-size: 18px; }
 h4 { font-size: 15px; }
 
 p {
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-secondary);
+  font-size: 13.5px;
 }
 
 a {
-  color: var(--sage);
+  color: var(--forest-700);
   text-decoration: none;
-  transition: color 0.15s ease;
+  font-weight: 600;
+  transition: color 0.15s ease, transform 0.15s ease;
 }
 
 a:hover {
-  color: var(--sage-hover);
+  color: var(--mint-600);
 }
 
 code, pre {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 pre {
@@ -61,11 +111,14 @@ pre {
   border-radius: var(--radius-md);
   padding: var(--space-3);
   overflow-x: auto;
+  color: var(--forest-900);
 }
 
 code {
   background: var(--code-bg);
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: var(--radius-sm);
-  color: var(--forest-mid);
+  color: var(--forest-800);
+  font-weight: 600;
+  border: 1px solid rgba(195, 212, 192, 0.5);
 }

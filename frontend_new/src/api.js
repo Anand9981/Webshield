@@ -48,7 +48,12 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(scanRequest)
   }),
-  listScans: () => request('/api/scans'),
+  listScans: async () => {
+    const rows = await request('/api/scans');
+    return Array.isArray(rows)
+      ? rows.map(s => ({ ...s, scan_id: s.scan_id ?? s.id }))
+      : [];
+  },
   getScan: (id) => request(`/api/scans/${id}`),
   deleteScan: (id) => request(`/api/scans/${id}`, { method: 'DELETE' }),
   compare: (a, b) => request(`/api/scans/compare?a=${a}&b=${b}`),

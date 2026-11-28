@@ -2,6 +2,8 @@
  * WebShield — Vulnerability Findings Ledger Page
  */
 import { store } from '../store.js';
+import { router } from '../router.js';
+import { toast } from '../components/Toast.js';
 import { renderFilterBar } from '../components/FilterBar.js';
 import { renderFindingsLedger } from '../components/FindingsLedger.js';
 import { renderDetailInspector } from '../components/DetailInspector.js';
@@ -13,12 +15,12 @@ export function renderLedger(container, queryParams = {}) {
   if (!scan) {
     container.innerHTML = `
       <div class="card empty-dashed" style="padding: 60px 20px; max-width: 600px; margin: 40px auto; text-align: center;">
-        <h3 style="color: var(--forest); margin-bottom: 8px;">Run a scan to see findings</h3>
+        <h3 style="color: var(--forest); margin-bottom: 8px;">Run a scan first</h3>
         <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
           The vulnerability ledger presents an exhaustive, searchable inventory of all detected security issues.
         </p>
         <button id="ledger-launch-scan-btn" class="btn btn-primary">
-          Launch New Scan
+          Go to Scan &amp; Analyze →
         </button>
       </div>
     `;
@@ -26,7 +28,7 @@ export function renderLedger(container, queryParams = {}) {
     const btn = container.querySelector('#ledger-launch-scan-btn');
     if (btn) {
       btn.addEventListener('click', () => {
-        store.setState({ scanModalOpen: true });
+        router.navigate('#/scan');
       });
     }
     return;
@@ -48,9 +50,12 @@ export function renderLedger(container, queryParams = {}) {
           Scan #${scan.scan_id} (${scan.target_url}) · ${scan.findings?.length || 0} total findings
         </small>
       </div>
-      <div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button id="ledger-export-view-btn" class="btn btn-secondary" style="font-size: 13px;">
+          📦 Export Current View (JSON)
+        </button>
         <a href="#/overview" class="btn btn-ghost" style="font-size: 13px;">
-          ← Back to Posture Overview
+          ← Back to Dashboard
         </a>
       </div>
     </div>
@@ -91,6 +96,41 @@ export function renderLedger(container, queryParams = {}) {
 
   renderFilterBar(filterMount, scan.findings || [], currentFilters, onFilterChange);
   updateTable();
+
+  // Export Current View (filtered findings JSON)
+  const exportBtn = container.querySelector('#ledger-export-view-btn');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', () => {
+      const filtered = (scan.findings || []).filter(f => {
+        if (currentFilters.severity && currentFilters.severity !== 'all') {
+          if ((f.severity || '').toLowerCase() !== currentFilters.severity.toLowerCase()) return false;
+        }
+        if (currentFilters.category && currentFilters.category !== 'all') {
+          if ((f.category || '').toLowerCase() !== currentFilters.category.toLowerCase()) return false;
+        }
+        if (currentFilters.search && currentFilters.search.trim()) {
+          const q = currentFilters.search.toLowerCase().trim();
+          const match = (f.title || '').toLowerCase().includes(q) ||
+                        (f.endpoint || '').toLowerCase().includes(q) ||
+                        (f.parameter || '').toLowerCase().includes(q) ||
+                        (f.category || '').toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `webshield-ledger-scan-${scan.scan_id}-filtered.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${filtered.length} filtered finding(s) as JSON`);
+    });
+  }
 
   // If a finding was pre-selected (e.g. from global search), open inspector immediately
   if (state.selectedFinding) {

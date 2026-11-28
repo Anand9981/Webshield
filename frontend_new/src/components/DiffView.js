@@ -104,7 +104,27 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
       </div>
     </div>
 
-    <!-- 3. 3-Tab Diff Inspection -->
+    <!-- 3. Fix Verification Certificate -->
+    <div class="card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-left: 4px solid ${regressions.length === 0 && resolved.length > 0 ? 'var(--emerald)' : 'var(--forest)'};">
+      <div>
+        <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 4px;">
+          🏆 Fix Verification Certificate
+        </div>
+        <div style="font-size: 15px; font-weight: 700; color: var(--text-primary);">
+          ${resolved.length > 0 && regressions.length === 0
+            ? `Your fixes worked! ${resolved.length} finding${resolved.length !== 1 ? 's' : ''} resolved, 0 regressions.`
+            : `${resolved.length} finding${resolved.length !== 1 ? 's' : ''} resolved, ${persistent.length} persistent, ${regressions.length} regression${regressions.length !== 1 ? 's' : ''}.`}
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+          Baseline #${baseline?.scan_id} (Grade ${gradeBefore}) → Current #${target?.scan_id} (Grade ${gradeAfter}) · Target: <code>${escapeHtml(target?.target_url || baseline?.target_url || '')}</code>
+        </div>
+      </div>
+      <button id="download-verify-cert-btn" class="btn btn-primary" style="font-size: 13px; padding: 8px 18px;">
+        📜 Download Certificate (HTML)
+      </button>
+    </div>
+
+    <!-- 4. 3-Tab Diff Inspection -->
     <div class="card" style="padding: 0; overflow: hidden;">
       <div style="padding: 14px 16px 0; border-bottom: 1px solid var(--border-soft); background: var(--bg-subtle);">
         <div class="ws-tabs" id="diff-tabs" style="margin: 0; border: none;">
@@ -136,8 +156,8 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
                 </tr>
               </thead>
               <tbody>
-                ${resolved.map(f => `
-                  <tr style="border-bottom: 1px solid var(--border-soft);">
+                ${resolved.map((f, idx) => `
+                  <tr class="diff-finding-row" data-group="resolved" data-idx="${idx}" style="border-bottom: 1px solid var(--border-soft); cursor: pointer;">
                     <td style="padding: 8px; color: var(--emerald); font-weight: bold;">✓ Patched</td>
                     <td style="padding: 8px;"><span class="pill pill-${(f.severity || 'info').toLowerCase()}">${f.severity}</span></td>
                     <td style="padding: 8px; font-weight: 600;">${escapeHtml(f.title)}</td>
@@ -167,8 +187,8 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
                 </tr>
               </thead>
               <tbody>
-                ${persistent.map(f => `
-                  <tr style="border-bottom: 1px solid var(--border-soft);">
+                ${persistent.map((f, idx) => `
+                  <tr class="diff-finding-row" data-group="persistent" data-idx="${idx}" style="border-bottom: 1px solid var(--border-soft); cursor: pointer;">
                     <td style="padding: 8px; color: var(--sev-medium); font-weight: bold;">⚠ Unfixed</td>
                     <td style="padding: 8px;"><span class="pill pill-${(f.severity || 'info').toLowerCase()}">${f.severity}</span></td>
                     <td style="padding: 8px; font-weight: 600;">${escapeHtml(f.title)}</td>
@@ -198,8 +218,8 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
                 </tr>
               </thead>
               <tbody>
-                ${regressions.map(f => `
-                  <tr style="border-bottom: 1px solid var(--border-soft);">
+                ${regressions.map((f, idx) => `
+                  <tr class="diff-finding-row" data-group="regressions" data-idx="${idx}" style="border-bottom: 1px solid var(--border-soft); cursor: pointer;">
                     <td style="padding: 8px; color: var(--sev-critical); font-weight: bold;">🚨 New Alert</td>
                     <td style="padding: 8px;"><span class="pill pill-${(f.severity || 'info').toLowerCase()}">${f.severity}</span></td>
                     <td style="padding: 8px; font-weight: 600;">${escapeHtml(f.title)}</td>
@@ -227,4 +247,65 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
       if (content) content.style.display = 'block';
     });
   });
+
+  // Row click → open Detail Inspector
+  const groups = { resolved, persistent, regressions };
+  container.querySelectorAll('.diff-finding-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const grp = row.getAttribute('data-group');
+      const idx = parseInt(row.getAttribute('data-idx'), 10);
+      const finding = groups[grp]?.[idx];
+      if (onSelectFinding && finding) {
+        onSelectFinding(finding);
+      }
+    });
+  });
+
+  // Certificate Download (HTML)
+  const certBtn = container.querySelector('#download-verify-cert-btn');
+  if (certBtn) {
+    certBtn.addEventListener('click', () => {
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>WebShield Fix Verification Certificate</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #F6F8F4; color: #122C21; padding: 40px; }
+  .cert { max-width: 760px; margin: 0 auto; background: #FFFFFF; border: 2px solid #52B788; border-radius: 16px; padding: 36px; box-shadow: 0 12px 32px rgba(18,44,33,0.08); }
+  .badge { display: inline-block; background: #E9F7EF; color: #1B4332; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+  h1 { margin: 14px 0 6px; font-size: 26px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 24px 0; }
+  .box { background: #F6F8F4; padding: 14px; border-radius: 10px; text-align: center; }
+  .box .num { font-size: 24px; font-weight: 800; }
+  .meta { font-size: 13px; color: #4A6356; border-top: 1px solid #DCE6DA; padding-top: 16px; margin-top: 20px; }
+</style>
+</head>
+<body>
+  <div class="cert">
+    <span class="badge">🛡️ WEBSHIELD ENTERPRISE v3.0 · FIX VERIFICATION CERTIFICATE</span>
+    <h1>${resolved.length > 0 && regressions.length === 0 ? 'Security Fixes Verified' : 'Differential Verification Report'}</h1>
+    <p>Target: <strong>${escapeHtml(target?.target_url || baseline?.target_url || 'N/A')}</strong></p>
+    <p>Transition: Baseline Scan #${baseline?.scan_id} (Grade ${gradeBefore}, ${scoreBefore}/100) ➔ Current Scan #${target?.scan_id} (Grade ${gradeAfter}, ${scoreAfter}/100)</p>
+    <div class="grid">
+      <div class="box"><div>Posture Delta</div><div class="num">${scoreDiffSign} pts</div></div>
+      <div class="box"><div>Resolved</div><div class="num" style="color:#2D6A4F;">${resolved.length}</div></div>
+      <div class="box"><div>Persistent</div><div class="num" style="color:#E76F51;">${persistent.length}</div></div>
+      <div class="box"><div>Regressions</div><div class="num" style="color:#E63946;">${regressions.length}</div></div>
+    </div>
+    <div class="meta">Generated on ${new Date().toLocaleString()} by WebShield Differential Verification Engine.</div>
+  </div>
+</body>
+</html>`;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `webshield-verification-scan-${baseline?.scan_id}-vs-${target?.scan_id}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+  }
 }

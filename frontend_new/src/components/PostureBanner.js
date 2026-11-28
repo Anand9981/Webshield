@@ -2,22 +2,15 @@
  * WebShield — Executive Hero Welcome Banner & 3D Emerald Shield Component
  * Features soft silk abstract waves, greeting, live analyzers status, and floating 3D emerald shield.
  */
+import { computePostureScore } from '../utils/chartHelpers.js';
+
 export function renderPostureBanner(container, scanData = null) {
   const targetUrl = scanData?.target_url || scanData?.url || 'http://127.0.0.1:5000';
   const findings = scanData?.findings || [];
-  const reqCount = scanData?.total_requests || (findings.length > 0 ? 18 : 6);
-
-  // Dynamic Posture Scoring Algorithm
-  let deductions = 0;
-  findings.forEach(f => {
-    const sev = (f.severity || '').toLowerCase();
-    if (sev === 'critical') deductions += 25;
-    else if (sev === 'high') deductions += 15;
-    else if (sev === 'medium') deductions += 7;
-    else if (sev === 'low') deductions += 2;
-  });
-
-  const score = Math.max(0, Math.min(100, 100 - deductions));
+  const reqCount = scanData?.total_requests || (findings.length > 0 ? 18 : 0);
+  const { score, grade, gradeLabel } = computePostureScore(findings);
+  const timestamp = scanData?.finished_at || scanData?.started_at || scanData?.timestamp;
+  const timeStr = timestamp ? new Date(timestamp).toLocaleString() : 'No scan yet';
 
   container.innerHTML = `
     <section class="hero-banner">
@@ -78,16 +71,14 @@ export function renderPostureBanner(container, scanData = null) {
         <div class="hero-pills-row">
           <div class="status-pill">
             <span class="status-dot"></span>
-            All 8 Security Analyzers Active
+            Posture: ${score}/100 (Grade ${grade} · ${gradeLabel})
+          </div>
+          <div class="meta-chip" style="font-family: var(--font-mono); font-size: 11.5px;">
+            <span>🎯</span> ${targetUrl}${reqCount > 0 ? ` (${reqCount} reqs)` : ''}
           </div>
           <div class="meta-chip">
-            <span>⚡</span> Real-time Passive Fingerprinting
+            <span>🕒</span> ${timeStr}
           </div>
-          ${scanData ? `
-            <div class="meta-chip" style="font-family: var(--font-mono); font-size: 11.5px;">
-              <span>🎯</span> ${targetUrl} (${reqCount} reqs)
-            </div>
-          ` : ''}
         </div>
       </div>
 

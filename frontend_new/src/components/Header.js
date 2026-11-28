@@ -88,7 +88,7 @@ export function renderHeader(container, pageTitle = 'Overview') {
   const notifBtn = container.querySelector('#btn-notifications');
   if (notifBtn) {
     notifBtn.addEventListener('click', () => {
-      store.dispatchToast('info', '🔔 Notifications: 0 Critical Alerts • All 8 Analyzers Active');
+      store.setToast('🔔 Notifications: 0 Critical Alerts • All 8 Analyzers Active', 'info');
     });
   }
 

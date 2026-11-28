@@ -5,11 +5,11 @@ export function renderScanSelector(container, scans = [], selectedA = null, sele
   if (!scans || scans.length < 2) {
     container.innerHTML = `
       <div class="card empty-dashed" style="margin-bottom: 20px;">
-        <h4 style="margin: 0 0 6px;">At least two scan runs required</h4>
+        <h4 style="margin: 0 0 6px;">Run at least two scans to compare — one before fix, one after</h4>
         <p style="font-size: 13px; color: var(--text-muted); margin: 0 0 12px;">
           Execute a baseline scan, apply your security remediations, and run a second verification scan to generate differential diff analysis.
         </p>
-        <a href="#/overview" class="btn btn-primary" style="font-size: 13px;">Go to Scan Launcher →</a>
+        <a href="#/scan" class="btn btn-primary" style="font-size: 13px;">Go to Scan &amp; Analyze →</a>
       </div>
     `;
     return;

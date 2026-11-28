@@ -8,7 +8,9 @@ import { renderHeader } from './components/Header.js';
 import { renderToast } from './components/Toast.js';
 import { renderScanLauncherModal } from './components/ScanLauncher.js';
 
-import { renderOverview } from './pages/Overview.js';
+import { renderOverview, cleanupOverview } from './pages/Overview.js';
+import { renderThreatMonitor, cleanupThreatMonitor } from './pages/ThreatMonitor.js';
+import { renderScanAnalyze } from './pages/ScanAnalyze.js';
 import { renderLedger } from './pages/Ledger.js';
 import { renderFixVerify } from './pages/FixVerify.js';
 import { renderHistory } from './pages/History.js';
@@ -16,11 +18,13 @@ import { renderRecon } from './pages/Recon.js';
 import { renderSettings } from './pages/Settings.js';
 
 const routes = {
-  '#/overview': { render: renderOverview, title: 'Overview' },
-  '#/ledger': { render: renderLedger, title: 'Vulnerability Ledger' },
-  '#/verify': { render: renderFixVerify, title: 'Fix Verification' },
-  '#/history': { render: renderHistory, title: 'Audit History' },
-  '#/recon': { render: renderRecon, title: 'Reconnaissance' },
+  '#/overview': { render: renderOverview, title: 'Dashboard' },
+  '#/threats':  { render: renderThreatMonitor, title: 'Threat Monitor' },
+  '#/scan':     { render: renderScanAnalyze, title: 'Scan & Analyze' },
+  '#/ledger':   { render: renderLedger, title: 'Vulnerability Ledger' },
+  '#/verify':   { render: renderFixVerify, title: 'Fix Verification' },
+  '#/history':  { render: renderHistory, title: 'Audit History' },
+  '#/recon':    { render: renderRecon, title: 'Reconnaissance' },
   '#/settings': { render: renderSettings, title: 'Settings' },
 };
 
@@ -69,6 +73,8 @@ export function initApp() {
   // Wire router
   router.setRoutes(routes);
   router.onRoute((path, routeObj, queryParams) => {
+    cleanupOverview();
+    cleanupThreatMonitor();
     renderLayout(path, routeObj.title);
     mainContent.innerHTML = '';
     routeObj.render(mainContent, queryParams);

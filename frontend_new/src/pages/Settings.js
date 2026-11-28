@@ -1,129 +1,194 @@
 /**
- * WebShield — System & Gateway Settings Page
+ * WebShield — System & Gateway Settings Page (#/settings)
+ * Appearance (Light / Dark / Auto, Font Size), API Connection, Scan Defaults,
+ * Custom YAML Rules, About, and Danger Zone.
  */
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { toast } from '../components/Toast.js';
 import { ALL_CATEGORIES } from '../utils/chartHelpers.js';
+import { escapeHtml } from '../utils/format.js';
 
 export function renderSettings(container) {
   const state = store.getState();
-  const savedTheme = localStorage.getItem('ws_theme') || 'light';
+  const savedTheme = localStorage.getItem('ws_theme') || state.theme || 'light';
+  const savedFontSize = localStorage.getItem('ws_font_size') || state.fontSize || 'medium';
   const savedDelay = localStorage.getItem('ws_scan_delay') || '0.02';
   const savedTimeout = localStorage.getItem('ws_scan_timeout') || '5.0';
   const savedChecks = JSON.parse(localStorage.getItem('ws_scan_checks') || 'null') || ALL_CATEGORIES;
 
   container.innerHTML = `
     <div class="card" style="margin-bottom: 24px;">
-      <h1 style="font-size: 22px; margin-bottom: 6px;">System Configuration & Gateway Settings</h1>
+      <h1 style="font-size: 22px; margin: 0 0 6px; font-family: var(--font-heading);">System Configuration &amp; Gateway Settings</h1>
       <p style="color: var(--text-muted); font-size: 13px; margin: 0;">
-        Manage appearance themes, gateway connectivity endpoints, scanner performance defaults, and inspect declarative YAML detection rules.
+        Manage appearance themes, font size, gateway connectivity, scanner defaults, and custom YAML detection rules.
       </p>
     </div>
 
     <div class="grid-12">
-      <!-- 1. Theme Appearance Section -->
+      <!-- 1. Appearance Section -->
       <div class="col-6 card">
-        <h3 style="margin-bottom: 14px; font-size: 16px;">Appearance & Theme</h3>
+        <h3 style="margin: 0 0 10px; font-size: 16px;">Appearance</h3>
         <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-          Select your visual interface palette. Supports pure Alabaster light mode or high-contrast Deep Forest dark mode.
+          Choose your interface theme and typography scale with live preview.
         </p>
 
-        <div style="display: flex; gap: 20px; margin-bottom: 16px;">
-          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
-            <input type="radio" name="settings-theme" value="light" ${savedTheme === 'light' ? 'checked' : ''} />
-            <span>☀️ Alabaster Light</span>
-          </label>
-          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
-            <input type="radio" name="settings-theme" value="dark" ${savedTheme === 'dark' ? 'checked' : ''} />
-            <span>🌙 Deep Forest Dark</span>
-          </label>
+        <div style="margin-bottom: 16px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">Theme</div>
+          <div style="display: flex; gap: 18px; flex-wrap: wrap;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
+              <input type="radio" name="settings-theme" value="light" ${savedTheme === 'light' ? 'checked' : ''} />
+              <span>☀️ Light</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
+              <input type="radio" name="settings-theme" value="dark" ${savedTheme === 'dark' ? 'checked' : ''} />
+              <span>🌙 Dark</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
+              <input type="radio" name="settings-theme" value="auto" ${savedTheme === 'auto' ? 'checked' : ''} />
+              <span>🖥️ Auto (System)</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">Font Size</div>
+          <div style="display: flex; gap: 18px; flex-wrap: wrap;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
+              <input type="radio" name="settings-fontsize" value="small" ${savedFontSize === 'small' ? 'checked' : ''} />
+              <span>Small</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
+              <input type="radio" name="settings-fontsize" value="medium" ${savedFontSize === 'medium' ? 'checked' : ''} />
+              <span>Medium</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
+              <input type="radio" name="settings-fontsize" value="large" ${savedFontSize === 'large' ? 'checked' : ''} />
+              <span>Large</span>
+            </label>
+          </div>
         </div>
 
         <div style="background: var(--bg-subtle); padding: 12px; border-radius: var(--radius-md); font-size: 12px; color: var(--text-secondary); border: 1px solid var(--border-soft);">
-          <strong>Active Theme Tokens:</strong> Deep Forest: <code>#122C21</code> · Mint Accents: <code>#62C798</code>, <code>#88D8B0</code> · Alabaster: <code>#F6F8F4</code>
+          <strong>Live Preview:</strong> Theme = <code>${savedTheme}</code> · Font Size = <code>${savedFontSize}</code>
         </div>
       </div>
 
-      <!-- 2. FastAPI Gateway Section -->
+      <!-- 2. API Connection Section -->
       <div class="col-6 card">
-        <h3 style="margin-bottom: 14px; font-size: 16px;">FastAPI Gateway Connectivity</h3>
+        <h3 style="margin: 0 0 10px; font-size: 16px;">API Connection</h3>
         <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-          Configure the REST & WebSocket engine gateway hostname.
+          Configure the FastAPI REST &amp; WebSocket engine gateway URL.
         </p>
 
         <div style="margin-bottom: 12px;">
-          <label style="display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">
-            Gateway Base URL
+          <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">
+            API Base URL
           </label>
           <div style="display: flex; gap: 8px;">
-            <input type="text" id="settings-api-url" class="input" value="${state.apiUrl}" placeholder="http://127.0.0.1:8000" />
+            <input type="text" id="settings-api-url" class="input" value="${escapeHtml(state.apiUrl)}" placeholder="http://127.0.0.1:8000" />
             <button id="settings-test-conn-btn" class="btn btn-secondary" style="font-size: 13px;">
               Test Connection
             </button>
           </div>
-          <div id="settings-conn-result" style="margin-top: 8px; font-size: 12px; font-weight: 600; min-height: 18px;"></div>
+          <div id="settings-conn-result" style="margin-top: 10px; font-size: 12px; font-weight: 600; min-height: 18px;"></div>
         </div>
       </div>
 
       <!-- 3. Scan Defaults Section -->
       <div class="col-6 card">
-        <h3 style="margin-bottom: 14px; font-size: 16px;">Scanner Engine Defaults</h3>
+        <h3 style="margin: 0 0 10px; font-size: 16px;">Scan Defaults</h3>
         <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-          Configure rate-limiting delays and network timeouts saved to <code>localStorage</code>.
+          Default delay, timeout, and enabled security checks saved to <code>localStorage</code>.
         </p>
 
         <div style="display: flex; gap: 12px; margin-bottom: 14px;">
           <div style="flex: 1;">
             <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">
-              Request Delay (seconds)
+              Default Delay (seconds)
             </label>
             <input type="number" step="0.01" min="0" max="5" id="settings-scan-delay" class="input" value="${savedDelay}" />
           </div>
           <div style="flex: 1;">
             <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">
-              HTTP Timeout (seconds)
+              Default Timeout (seconds)
             </label>
             <input type="number" step="0.5" min="1" max="30" id="settings-scan-timeout" class="input" value="${savedTimeout}" />
           </div>
         </div>
 
+        <div style="margin-bottom: 16px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+            Default Checks Enabled
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+            ${ALL_CATEGORIES.map(cat => `
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer;">
+                <input type="checkbox" class="settings-default-check" value="${cat}" ${savedChecks.includes(cat) ? 'checked' : ''} />
+                <span>${cat}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+
         <button id="save-defaults-btn" class="btn btn-primary" style="font-size: 13px;">
-          Save Engine Defaults
+          Save Defaults
         </button>
       </div>
 
-      <!-- 4. About & Platform Section -->
+      <!-- 4. Custom YAML Rules Section -->
       <div class="col-6 card">
-        <h3 style="margin-bottom: 14px; font-size: 16px;">About WebShield Platform</h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-          Enterprise Security Audit & Vulnerability Assessment Platform.
-        </p>
-
-        <ul style="font-size: 13px; line-height: 1.8; padding-left: 18px; margin: 0 0 16px; color: var(--text-secondary);">
-          <li><strong>Architecture:</strong> FastAPI REST Gateway + Modern ES Module UI</li>
-          <li><strong>Engine Release:</strong> Version 3.0.0</li>
-          <li><strong>Analyzers:</strong> 8 Core Modules + IDOR Differential + OpenAPI Fuzzer</li>
-          <li><strong>Safety Boundary:</strong> Localhost / Staging RFC guardrails enforced</li>
-        </ul>
-
-        <a href="/PRD.md" target="_blank" class="btn btn-ghost" style="font-size: 12px;">
-          📖 View Architecture PRD Specification
-        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div>
+            <h3 style="margin: 0 0 4px; font-size: 16px;">Custom YAML Rules</h3>
+            <small style="color: var(--text-muted);">Declarative rules loaded from <code>GET /api/rules</code></small>
+          </div>
+          <button id="settings-reload-rules-btn" class="btn btn-secondary" style="font-size: 12px; padding: 6px 12px;">
+            ↻ Reload Rules
+          </button>
+        </div>
+        <div id="settings-rules-list" style="max-height: 220px; overflow-y: auto;">
+          <div style="font-size: 12.5px; color: var(--text-muted); padding: 16px 0;">Loading YAML rules...</div>
+        </div>
       </div>
 
-      <!-- 5. Danger Zone -->
+      <!-- 5. About Section -->
+      <div class="col-12 card">
+        <h3 style="margin: 0 0 10px; font-size: 16px;">About WebShield Platform</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+          <ul style="font-size: 13px; line-height: 1.8; padding-left: 18px; margin: 0; color: var(--text-secondary);">
+            <li><strong>Version:</strong> 3.0.0</li>
+            <li><strong>Build Date:</strong> 2026-11-28</li>
+            <li><strong>Architecture:</strong> FastAPI REST Gateway + Modern ES Module UI</li>
+          </ul>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="/PRD.md" target="_blank" class="btn btn-secondary" style="font-size: 12.5px;">
+              📖 View PRD Specification
+            </a>
+            <a href="https://github.com/Anand9981/Webshield" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="font-size: 12.5px;">
+              🔗 GitHub Repository
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Danger Zone -->
       <div class="col-12 card" style="border-left: 4px solid var(--sev-critical);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div>
-            <h4 style="color: var(--sev-critical); margin: 0 0 4px;">Danger Zone: Local Session State</h4>
+            <h4 style="color: var(--sev-critical); margin: 0 0 4px;">Danger Zone</h4>
             <small style="color: var(--text-muted);">
-              Reset cached local preferences, active findings, and browser storage (SQLite database is preserved).
+              Clear local browser history or reset all application settings to factory defaults (SQLite database is preserved).
             </small>
           </div>
-          <button id="clear-local-btn" class="btn btn-ghost" style="color: var(--sev-critical); border-color: var(--sev-critical); font-size: 13px;">
-            Clear Local Session
-          </button>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="clear-local-btn" class="btn btn-ghost" style="color: var(--sev-critical); border-color: var(--sev-critical); font-size: 13px;">
+              Clear Local History
+            </button>
+            <button id="reset-all-settings-btn" class="btn btn-ghost" style="color: var(--sev-critical); border-color: var(--sev-critical); font-size: 13px;">
+              Reset All Settings
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -134,6 +199,14 @@ export function renderSettings(container) {
     radio.addEventListener('change', (e) => {
       store.setState({ theme: e.target.value });
       toast.success(`Theme updated to ${e.target.value}`);
+    });
+  });
+
+  // Font size listener
+  container.querySelectorAll('input[name="settings-fontsize"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      store.setState({ fontSize: e.target.value });
+      toast.success(`Font size updated to ${e.target.value}`);
     });
   });
 
@@ -151,7 +224,7 @@ export function renderSettings(container) {
       store.setState({ apiUrl: apiUrlInput.value.trim() });
       toast.success('FastAPI gateway is responsive and healthy');
     } catch (err) {
-      connResult.innerHTML = `<span style="color: var(--sev-critical);">✕ Unreachable: ${err.message}</span>`;
+      connResult.innerHTML = `<span style="color: var(--sev-critical);">✕ Unreachable: ${escapeHtml(err.message)}</span>`;
       toast.error(`Connection failed: ${err.message}`);
     } finally {
       testBtn.disabled = false;
@@ -162,17 +235,77 @@ export function renderSettings(container) {
   container.querySelector('#save-defaults-btn').addEventListener('click', () => {
     const delay = container.querySelector('#settings-scan-delay').value;
     const timeout = container.querySelector('#settings-scan-timeout').value;
+    const checks = Array.from(container.querySelectorAll('.settings-default-check:checked')).map(cb => cb.value);
     localStorage.setItem('ws_scan_delay', delay);
     localStorage.setItem('ws_scan_timeout', timeout);
-    toast.success('Scanner engine defaults saved to local storage');
+    localStorage.setItem('ws_scan_checks', JSON.stringify(checks));
+    toast.success('Scan defaults saved to localStorage');
   });
 
-  // Clear Local State
+  // Load & Reload Custom YAML Rules
+  const rulesList = container.querySelector('#settings-rules-list');
+  const reloadRulesBtn = container.querySelector('#settings-reload-rules-btn');
+
+  async function loadRules() {
+    try {
+      const res = await api.listRules();
+      const rules = Array.isArray(res) ? res : (res.rules || []);
+      if (rules.length === 0) {
+        rulesList.innerHTML = `<div style="font-size: 12.5px; color: var(--text-muted); padding: 12px 0;">No custom YAML rules loaded.</div>`;
+        return;
+      }
+      rulesList.innerHTML = rules.map(r => `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border-soft); font-size: 12.5px;">
+          <div>
+            <strong>${escapeHtml(r.name || r.id || 'Rule')}</strong>
+            <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(r.description || r.match || '')}</div>
+          </div>
+          <span class="pill pill-${(r.severity || 'info').toLowerCase()}">${escapeHtml(r.severity || 'Info')}</span>
+        </div>
+      `).join('');
+    } catch (err) {
+      rulesList.innerHTML = `<div style="font-size: 12px; color: var(--text-muted); padding: 12px 0;">Could not load rules (${escapeHtml(err.message)}).</div>`;
+    }
+  }
+
+  loadRules();
+
+  reloadRulesBtn.addEventListener('click', async () => {
+    reloadRulesBtn.disabled = true;
+    try {
+      await api.reloadRules();
+      await loadRules();
+      toast.success('YAML rules reloaded from disk');
+    } catch (err) {
+      toast.error(`Reload failed: ${err.message}`);
+    } finally {
+      reloadRulesBtn.disabled = false;
+    }
+  });
+
+  // Clear Local History
   container.querySelector('#clear-local-btn').addEventListener('click', () => {
-    if (!confirm('Clear all local browser state and active scan cache?')) return;
+    if (!confirm('Clear local session history and active scan cache?')) return;
+    store.setState({ activeScan: null, scans: [], selectedFinding: null });
+    toast.info('Local session history cleared');
+  });
+
+  // Reset All Settings
+  container.querySelector('#reset-all-settings-btn').addEventListener('click', () => {
+    if (!confirm('Reset all WebShield settings to factory defaults?')) return;
+    localStorage.removeItem('ws_theme');
+    localStorage.removeItem('ws_font_size');
+    localStorage.removeItem('ws_api_url');
     localStorage.removeItem('ws_scan_delay');
     localStorage.removeItem('ws_scan_timeout');
-    store.setState({ activeScan: null, filters: { severity: 'all', category: 'all', search: '', sort: 'severity' } });
-    toast.info('Local session state cleared');
+    localStorage.removeItem('ws_scan_checks');
+    store.setState({
+      theme: 'light',
+      fontSize: 'medium',
+      apiUrl: 'http://127.0.0.1:8000',
+      filters: { severity: 'all', category: 'all', search: '', sort: 'severity' },
+    });
+    toast.success('All settings reset to defaults');
+    renderSettings(container);
   });
 }

@@ -3,9 +3,9 @@
  */
 import { api } from '../api.js';
 import { store } from '../store.js';
+import { router } from '../router.js';
 import { renderScanSelector } from '../components/ScanSelector.js';
 import { renderDiffView } from '../components/DiffView.js';
-import { renderDetailInspector } from '../components/DetailInspector.js';
 import { toast } from '../components/Toast.js';
 
 export function renderFixVerify(container) {
@@ -63,10 +63,18 @@ export function renderFixVerify(container) {
 
     try {
       const diffData = await api.compare(a, b);
-      renderDiffView(diffMount, diffData, (finding) => {
-        renderDetailInspector(inspectorMount, finding, () => {
-          renderDetailInspector(inspectorMount, null);
-        });
+      renderDiffView(diffMount, diffData, async (finding) => {
+        if (!store.getState().activeScan) {
+          try {
+            const fullB = await api.getScan(b);
+            store.setState({ activeScan: fullB, selectedFinding: finding });
+          } catch {
+            store.setState({ selectedFinding: finding });
+          }
+        } else {
+          store.setState({ selectedFinding: finding });
+        }
+        router.navigate('#/ledger');
       });
       toast.success(`Differential report generated for #${a} vs #${b}`);
     } catch (err) {

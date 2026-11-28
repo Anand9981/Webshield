@@ -932,14 +932,28 @@
   margin-bottom: 24px;
 }
 
+.kpi-row.kpi-row-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+@media (max-width: 1280px) {
+  .kpi-row.kpi-row-5 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 @media (max-width: 1024px) {
   .kpi-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .kpi-row.kpi-row-5 {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
 @media (max-width: 600px) {
-  .kpi-row {
+  .kpi-row,
+  .kpi-row.kpi-row-5 {
     grid-template-columns: 1fr;
   }
 }
@@ -1459,3 +1473,467 @@
   filter: drop-shadow(0 10px 18px rgba(18, 44, 33, 0.25));
   z-index: 2;
 }
+
+
+/* ============================================================================
+   Dashboard Quick Actions Bar
+   ============================================================================ */
+.dash-quick-actions {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-xl);
+  padding: 14px 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dash-quick-actions-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dash-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 8px 18px;
+}
+
+/* ============================================================================
+   Recent Scan Strip — 3 Mini Cards
+   ============================================================================ */
+.recent-scan-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .recent-scan-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.recent-scan-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.recent-scan-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: transparent;
+  transition: background 0.3s ease;
+}
+
+.recent-scan-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--mint-400);
+  background: var(--bg-surface);
+}
+
+.recent-scan-card:hover::before {
+  background: linear-gradient(90deg, var(--mint-500) 0%, var(--forest-600) 100%);
+}
+
+.recent-scan-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.recent-scan-grade {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  font-family: var(--font-heading);
+  flex-shrink: 0;
+}
+
+.recent-scan-url {
+  margin-bottom: 10px;
+}
+
+.recent-scan-url code {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-scan-stats {
+  display: flex;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.recent-scan-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Delta Red for Critical/High KPI */
+.delta-red {
+  background: #FEF0F0;
+  color: #E63946;
+}
+
+[data-theme="dark"] .delta-red {
+  background: rgba(230, 57, 70, 0.2);
+  color: #FF6B6B;
+}
+
+/* Larger donut for dashboard severity chart */
+.donut-layout-lg {
+  padding-top: 16px;
+}
+
+.donut-circle-wrap-lg {
+  width: 170px;
+  height: 170px;
+}
+
+@media (max-width: 500px) {
+  .donut-circle-wrap-lg {
+    width: 140px;
+    height: 140px;
+  }
+}
+
+
+/* ============================================================================
+   Scan & Analyze Page (#/scan) Styles
+   ============================================================================ */
+.scan-preview-banner {
+  background: linear-gradient(135deg, rgba(82, 183, 136, 0.12) 0%, rgba(18, 44, 33, 0.05) 100%);
+  border: 1px solid rgba(82, 183, 136, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+  margin-bottom: 20px;
+}
+
+.scan-preview-banner code {
+  background: var(--bg-surface);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--forest);
+  border: 1px solid var(--border-soft);
+}
+
+.scan-form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.scan-form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 768px) {
+  .scan-form-grid-3,
+  .scan-form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .scan-form-grid-3 > div[style*="span 2"] {
+    grid-column: span 1 !important;
+  }
+}
+
+.scan-field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.scan-slider-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.scan-range-input {
+  width: 100%;
+  accent-color: var(--forest);
+  cursor: pointer;
+}
+
+.scan-check-groups {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .scan-check-groups {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scan-check-group {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+}
+
+.scan-check-group-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--forest);
+  margin-bottom: 10px;
+}
+
+[data-theme="dark"] .scan-check-group-title {
+  color: var(--mint-300);
+}
+
+.scan-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .scan-check-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scan-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.scan-check-item:hover {
+  border-color: var(--sage);
+}
+
+.scan-check-item input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--forest);
+}
+
+.scan-advanced-details {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.scan-advanced-summary {
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.scan-advanced-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--bg-surface);
+}
+
+.scan-per-check-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scan-check-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.scan-check-status-pill.active {
+  background: rgba(82, 183, 136, 0.25);
+  color: #FFFFFF;
+  border-color: #74C69D;
+}
+
+.scan-check-status-pill.done {
+  background: rgba(82, 183, 136, 0.18);
+  color: #88D8B0;
+  border-color: rgba(136, 216, 176, 0.4);
+}
+
+
+/* ============================================================================
+   Threat Monitor Page (#/threats) Styles
+   ============================================================================ */
+.tm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+@media (max-width: 1024px) {
+  .tm-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tm-alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.tm-alert-card {
+  background: rgba(230, 57, 70, 0.05);
+  border: 1px solid rgba(230, 57, 70, 0.28);
+  border-left: 4px solid var(--sev-critical);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tm-alert-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.tm-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tm-timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.tm-timeline-item:hover {
+  border-color: var(--sage);
+}
+
+.tm-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.tm-heatmap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 5px;
+  font-size: 11px;
+}
+
+.tm-heatmap-table th {
+  color: var(--text-muted);
+  font-weight: 700;
+  text-align: center;
+  padding-bottom: 4px;
+}
+
+.tm-heatmap-day {
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  padding-right: 6px;
+}
+
+.tm-heat-cell {
+  height: 28px;
+  min-width: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tm-heat-cell.lvl-0 {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  color: transparent;
+}
+
+.tm-heat-cell.lvl-1 {
+  background: rgba(82, 183, 136, 0.25);
+  color: var(--forest-900);
+}
+
+.tm-heat-cell.lvl-2 {
+  background: rgba(244, 162, 97, 0.35);
+  color: #9A3412;
+}
+
+.tm-heat-cell.lvl-3 {
+  background: rgba(230, 57, 70, 0.32);
+  color: #991B1B;
+}
+
+[data-theme="dark"] .tm-heat-cell.lvl-1 { color: var(--mint-300); }
+[data-theme="dark"] .tm-heat-cell.lvl-2 { color: #FDBA74; }
+[data-theme="dark"] .tm-heat-cell.lvl-3 { color: #FCA5A5; }

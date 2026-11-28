@@ -24,14 +24,13 @@ export function renderSidebar(container, currentPath = '#/overview') {
       icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`
     },
     {
-      path: '#/ledger',
+      path: '#/threats',
       label: 'Threat Monitor',
       icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`
     },
     {
       path: '#/scan',
       label: 'Scan & Analyze',
-      isModalTrigger: true,
       icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`
     },
     {
@@ -122,11 +121,10 @@ export function renderSidebar(container, currentPath = '#/overview') {
         <!-- Navigation Links -->
         <nav class="ws-sidebar-nav">
           ${navItems.map(item => {
-            const isActive = !item.isModalTrigger && currentPath.startsWith(item.path);
+            const isActive = currentPath.startsWith(item.path);
             return `
-              <a href="${item.isModalTrigger ? 'javascript:void(0)' : item.path}" 
-                 class="ws-nav-item ${isActive ? 'active' : ''}" 
-                 ${item.isModalTrigger ? 'id="nav-trigger-scan"' : ''}>
+              <a href="${item.path}" 
+                 class="ws-nav-item ${isActive ? 'active' : ''}">
                 <span style="display:flex; align-items:center;">${item.icon}</span>
                 <span>${item.label}</span>
                 ${item.badge ? `<span class="ws-nav-badge">${item.badge}</span>` : ''}
@@ -162,14 +160,6 @@ export function renderSidebar(container, currentPath = '#/overview') {
   `;
 
   // Attach event handlers
-  const scanTrigger = container.querySelector('#nav-trigger-scan');
-  if (scanTrigger) {
-    scanTrigger.addEventListener('click', (e) => {
-      e.preventDefault();
-      store.setState({ scanModalOpen: true });
-    });
-  }
-
   const quickAuditBtn = container.querySelector('#btn-quick-audit');
   if (quickAuditBtn) {
     quickAuditBtn.addEventListener('click', (e) => {

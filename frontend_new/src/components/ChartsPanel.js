@@ -1,240 +1,118 @@
 /**
- * WebShield — Middle Charts Panel Component
- * Features:
- * 1. Threat & Scan Activity curved area chart with emerald gradient fill and interactive range toggles (24h, 7d, 30d).
- * 2. Security Overview circular donut gauge with center score (98.7% Safe) and clean legend items.
+ * WebShield — Dashboard Charts Panel (Blueprint-Aligned)
+ * Left:  Severity Donut (Findings by severity with center score)
+ * Right: Category Stacked Bar (8 categories × severity breakdown)
  */
 import Chart from 'chart.js/auto';
-import { toast } from './Toast.js';
+import { buildSeverityDonut, buildCategoryStacked, computePostureScore, SEVERITY_COLORS, ALL_CATEGORIES } from '../utils/chartHelpers.js';
 
-let threatChartInstance = null;
-let donutChartInstance = null;
+let severityDonutInstance = null;
+let categoryBarInstance = null;
 
 export function renderChartsPanel(container, findings = []) {
-  // Destroy existing chart instances if any
-  if (threatChartInstance) {
-    threatChartInstance.destroy();
-    threatChartInstance = null;
-  }
-  if (donutChartInstance) {
-    donutChartInstance.destroy();
-    donutChartInstance = null;
-  }
+  // Destroy existing instances
+  if (severityDonutInstance) { severityDonutInstance.destroy(); severityDonutInstance = null; }
+  if (categoryBarInstance)   { categoryBarInstance.destroy();   categoryBarInstance = null; }
 
-  // Calculate dynamic telemetry based on findings
-  let safePct = 98.7;
-  let suspPct = 0.8;
-  let malPct = 0.5;
+  const posture = computePostureScore(findings);
+  const totalFindings = findings.length;
 
-  if (findings && findings.length > 0) {
-    let critHigh = 0;
-    let medLow = 0;
-
-    findings.forEach(f => {
-      const sev = (f.severity || '').toLowerCase();
-      if (sev === 'critical' || sev === 'high') critHigh++;
-      else medLow++;
-    });
-
-    const malCalculated = Math.min(30, critHigh * 2.5 + 0.5);
-    const suspCalculated = Math.min(25, medLow * 1.5 + 0.8);
-    malPct = parseFloat(malCalculated.toFixed(1));
-    suspPct = parseFloat(suspCalculated.toFixed(1));
-    safePct = parseFloat(Math.max(10, 100 - malPct - suspPct).toFixed(1));
-  }
+  // Severity counts for legend
+  const sevCounts = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 };
+  findings.forEach(f => {
+    const s = f.severity || 'Info';
+    if (sevCounts[s] !== undefined) sevCounts[s]++;
+  });
 
   container.innerHTML = `
-    <section class="middle-grid" aria-label="Security Telemetry and Activity Charts">
-      <!-- Left: Threat & Scan Activity Area Chart -->
-      <div class="chart-card">
-        <div class="card-head">
-          <div class="card-title-group">
-            <div class="card-title-icon">📊</div>
-            <div>
-              <h3 class="card-title">Threat &amp; Scan Activity</h3>
-              <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">
-                Real-time blocked payload spikes &amp; audit density
-              </span>
-            </div>
-          </div>
-          
-          <div class="chart-filter-pills" id="chart-range-buttons">
-            <button class="chart-tab-btn active" data-range="24h">24 Hours</button>
-            <button class="chart-tab-btn" data-range="7d">7 Days</button>
-            <button class="chart-tab-btn" data-range="30d">30 Days</button>
-          </div>
-        </div>
-
-        <div class="chart-canvas-wrap">
-          <canvas id="threatAreaCanvas"></canvas>
-        </div>
-      </div>
-
-      <!-- Right: Security Overview Donut Gauge -->
+    <section class="middle-grid" aria-label="Security Analysis Charts">
+      <!-- Left: Severity Donut -->
       <div class="chart-card">
         <div class="card-head">
           <div class="card-title-group">
             <div class="card-title-icon">🛡️</div>
             <div>
-              <h3 class="card-title">Security Overview</h3>
+              <h3 class="card-title">Severity Distribution</h3>
               <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">
-                Telemetry across target endpoints
+                Findings grouped by severity level
               </span>
             </div>
           </div>
-
           <div class="chart-filter-pills">
-            <button class="chart-tab-btn active" style="pointer-events: none;">This Week</button>
+            <button class="chart-tab-btn active" style="pointer-events: none;">Active Scan</button>
           </div>
         </div>
 
-        <div class="donut-layout">
-          <div class="donut-circle-wrap">
-            <canvas id="securityDonutCanvas"></canvas>
+        <div class="donut-layout donut-layout-lg">
+          <div class="donut-circle-wrap donut-circle-wrap-lg">
+            <canvas id="dashSeverityDonut"></canvas>
             <div class="donut-center-stat">
-              <div class="big" id="donutScoreVal">${safePct}%</div>
-              <div class="small">Safe</div>
+              <div class="big">${posture.score}</div>
+              <div class="small">Grade ${posture.grade}</div>
             </div>
           </div>
 
           <div class="legend-list">
-            <div class="legend-item">
-              <div class="legend-dot-label">
-                <span class="legend-dot" style="background: #52B788; box-shadow: 0 0 8px rgba(82, 183, 136, 0.6);"></span>
-                Safe Endpoints
+            ${['Critical', 'High', 'Medium', 'Low', 'Info'].map(sev => `
+              <div class="legend-item">
+                <div class="legend-dot-label">
+                  <span class="legend-dot" style="background: ${SEVERITY_COLORS[sev]}; box-shadow: 0 0 8px ${SEVERITY_COLORS[sev]}60;"></span>
+                  ${sev}
+                </div>
+                <span class="legend-pct">${sevCounts[sev]}</span>
               </div>
-              <span class="legend-pct" id="legend-safe-pct">${safePct}%</span>
-            </div>
-            <div class="legend-item">
-              <div class="legend-dot-label">
-                <span class="legend-dot" style="background: #F4A261; box-shadow: 0 0 8px rgba(244, 162, 97, 0.6);"></span>
-                Suspicious Probes
+            `).join('')}
+            <div class="legend-item" style="border-top: 1px solid var(--border-soft); padding-top: 8px; margin-top: 4px;">
+              <div class="legend-dot-label" style="font-weight: 800;">
+                Total
               </div>
-              <span class="legend-pct" id="legend-susp-pct">${suspPct}%</span>
-            </div>
-            <div class="legend-item">
-              <div class="legend-dot-label">
-                <span class="legend-dot" style="background: #E76F51; box-shadow: 0 0 8px rgba(231, 111, 81, 0.6);"></span>
-                Vulnerabilities
-              </div>
-              <span class="legend-pct" id="legend-mal-pct">${malPct}%</span>
+              <span class="legend-pct" style="font-size: 14px;">${totalFindings}</span>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Right: Category Stacked Bar -->
+      <div class="chart-card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <div class="card-title-icon">📊</div>
+            <div>
+              <h3 class="card-title">Category Breakdown</h3>
+              <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">
+                Findings per security check category
+              </span>
+            </div>
+          </div>
+          <div class="chart-filter-pills">
+            <button class="chart-tab-btn active" style="pointer-events: none;">All Categories</button>
+          </div>
+        </div>
+
+        <div class="chart-canvas-wrap">
+          <canvas id="dashCategoryBar"></canvas>
+        </div>
+
+        <!-- Compact category legend -->
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+          ${['Critical', 'High', 'Medium', 'Low', 'Info'].map(sev => `
+            <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: var(--text-secondary);">
+              <span style="width: 8px; height: 8px; border-radius: 2px; background: ${SEVERITY_COLORS[sev]};"></span>
+              ${sev}
+            </span>
+          `).join('')}
         </div>
       </div>
     </section>
   `;
 
-  // Initialize Threat Area Chart
-  const areaCanvas = container.querySelector('#threatAreaCanvas');
-  if (areaCanvas) {
-    const areaCtx = areaCanvas.getContext('2d');
-    const gradient = areaCtx.createLinearGradient(0, 0, 0, 230);
-    gradient.addColorStop(0, 'rgba(82, 183, 136, 0.45)');
-    gradient.addColorStop(0.65, 'rgba(82, 183, 136, 0.08)');
-    gradient.addColorStop(1, 'rgba(82, 183, 136, 0.00)');
-
-    threatChartInstance = new Chart(areaCtx, {
-      type: 'line',
-      data: {
-        labels: ['12 AM', '4 AM', '8 AM', '12 PM', '4 PM', '8 PM'],
-        datasets: [{
-          label: 'Threats Blocked',
-          data: [32, 26, 44, 72, 87, 58],
-          borderColor: '#1B4332',
-          borderWidth: 2.8,
-          fill: true,
-          backgroundColor: gradient,
-          tension: 0.45,
-          pointBackgroundColor: '#FFFFFF',
-          pointBorderColor: '#1B4332',
-          pointBorderWidth: 2.5,
-          pointRadius: 4.5,
-          pointHoverRadius: 7,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#0E2419',
-            titleFont: { family: 'Plus Jakarta Sans, sans-serif', size: 12, weight: '700' },
-            bodyFont: { family: 'Plus Jakarta Sans, sans-serif', size: 12 },
-            padding: 12,
-            cornerRadius: 10,
-            displayColors: false,
-            callbacks: {
-              label: (ctx) => `🛡️ ${ctx.raw} threats intercepted at ${ctx.label}`
-            }
-          }
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: {
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11.5, weight: '600' },
-              color: '#81988A'
-            }
-          },
-          y: {
-            beginAtZero: true,
-            max: 140,
-            grid: { color: 'rgba(220, 230, 218, 0.5)' },
-            ticks: {
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
-              color: '#81988A',
-              stepSize: 35
-            }
-          }
-        }
-      }
-    });
-  }
-
-  // Range toggles handler
-  const rangeBtns = container.querySelectorAll('#chart-range-buttons .chart-tab-btn');
-  rangeBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      rangeBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      if (!threatChartInstance) return;
-
-      const range = btn.dataset.range;
-      if (range === '24h') {
-        threatChartInstance.data.labels = ['12 AM', '4 AM', '8 AM', '12 PM', '4 PM', '8 PM'];
-        threatChartInstance.data.datasets[0].data = [32, 26, 44, 72, 87, 58];
-      } else if (range === '7d') {
-        threatChartInstance.data.labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        threatChartInstance.data.datasets[0].data = [120, 185, 140, 210, 165, 95, 130];
-      } else if (range === '30d') {
-        threatChartInstance.data.labels = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
-        threatChartInstance.data.datasets[0].data = [650, 780, 890, 710];
-      }
-
-      threatChartInstance.update();
-      toast.info(`Switched view to: ${btn.textContent}`);
-    });
-  });
-
-  // Initialize Donut Chart
-  const donutCanvas = container.querySelector('#securityDonutCanvas');
+  // === Init Severity Donut ===
+  const donutCanvas = container.querySelector('#dashSeverityDonut');
   if (donutCanvas) {
-    const donutCtx = donutCanvas.getContext('2d');
-    donutChartInstance = new Chart(donutCtx, {
+    const donutData = buildSeverityDonut(findings);
+    severityDonutInstance = new Chart(donutCanvas.getContext('2d'), {
       type: 'doughnut',
-      data: {
-        labels: ['Safe', 'Suspicious', 'Malicious'],
-        datasets: [{
-          data: [safePct, suspPct, malPct],
-          backgroundColor: ['#52B788', '#F4A261', '#E76F51'],
-          borderWidth: 3.5,
-          borderColor: '#FFFFFF',
-          hoverOffset: 5,
-        }]
-      },
+      data: donutData,
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -245,8 +123,62 @@ export function renderChartsPanel(container, findings = []) {
             backgroundColor: '#0E2419',
             padding: 10,
             cornerRadius: 8,
+            titleFont: { family: 'Plus Jakarta Sans, sans-serif', size: 12, weight: '700' },
+            bodyFont: { family: 'Plus Jakarta Sans, sans-serif', size: 12 },
             callbacks: {
-              label: (ctx) => ` ${ctx.label}: ${ctx.raw}%`
+              label: (ctx) => ` ${ctx.label}: ${ctx.raw} finding${ctx.raw !== 1 ? 's' : ''}`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // === Init Category Stacked Bar ===
+  const barCanvas = container.querySelector('#dashCategoryBar');
+  if (barCanvas) {
+    const barData = buildCategoryStacked(findings);
+    categoryBarInstance = new Chart(barCanvas.getContext('2d'), {
+      type: 'bar',
+      data: barData,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0E2419',
+            padding: 10,
+            cornerRadius: 8,
+            titleFont: { family: 'Plus Jakarta Sans, sans-serif', size: 12, weight: '700' },
+            bodyFont: { family: 'Plus Jakarta Sans, sans-serif', size: 12 },
+            mode: 'index',
+            intersect: false,
+            callbacks: {
+              label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            stacked: true,
+            grid: { display: false },
+            ticks: {
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 10, weight: '600' },
+              color: '#81988A',
+              maxRotation: 45,
+              minRotation: 30
+            }
+          },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            grid: { color: 'rgba(220, 230, 218, 0.5)' },
+            ticks: {
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+              color: '#81988A',
+              stepSize: 1,
+              precision: 0
             }
           }
         }

@@ -1,135 +1,107 @@
 /**
- * WebShield — Luxury KPI Metrics Grid Component
- * 4 Elevated Cards with SVG Sparkline Gradients, top hover border lines, and dynamic metrics:
- * 1. Security Posture (98.7% Grade A+)
- * 2. Threats Blocked (3 / Injection Guard)
- * 3. Endpoints Audited (24.8K / Crawl + OpenAPI)
- * 4. Gateway Uptime (99.9% / Zero Downtime)
+ * WebShield — Dashboard KPI Metrics Grid Component (Blueprint-Aligned)
+ * 5 Scan-Data-Driven Cards with SVG Sparklines:
+ * 1. Total Findings
+ * 2. Critical / High
+ * 3. Medium
+ * 4. Low / Info
+ * 5. Scan Duration
  */
 export function renderKPIGrid(container, counts = {}, scanData = null) {
-  // Extract or calculate dynamic values
   const crit = counts.Critical || counts.critical || 0;
   const high = counts.High || counts.high || 0;
-  const med = counts.Medium || counts.medium || 0;
-  const low = counts.Low || counts.low || 0;
-  const totalFindings = crit + high + med + low;
+  const med  = counts.Medium || counts.medium || 0;
+  const low  = counts.Low || counts.low || 0;
+  const info = counts.Info || counts.info || 0;
+  const totalFindings = crit + high + med + low + info;
+  const critHigh = crit + high;
+  const lowInfo  = low + info;
 
-  // Posture Score calculation
-  let deductions = (crit * 25) + (high * 15) + (med * 7) + (low * 2);
-  let scoreNum = Math.max(0, Math.min(100, 100 - deductions));
-  let scoreDisplay = totalFindings > 0 ? `${scoreNum.toFixed(1)}%` : '98.7%';
-  let gradeDisplay = 'Grade A+';
+  // Duration
+  let durationStr = '—';
+  if (scanData && scanData.started_at && scanData.finished_at) {
+    const ms = new Date(scanData.finished_at) - new Date(scanData.started_at);
+    const secs = Math.max(0, Math.round(ms / 1000));
+    durationStr = secs >= 60 ? `${Math.floor(secs/60)}m ${secs%60}s` : `${secs}s`;
+  } else if (scanData && (scanData.duration_seconds !== undefined || scanData.duration !== undefined)) {
+    const secs = Math.round(scanData.duration_seconds ?? scanData.duration);
+    durationStr = secs >= 60 ? `${Math.floor(secs/60)}m ${secs%60}s` : `${secs}s`;
+  }
 
-  if (scoreNum < 50) gradeDisplay = 'Grade F';
-  else if (scoreNum < 70) gradeDisplay = 'Grade D';
-  else if (scoreNum < 85) gradeDisplay = 'Grade C';
-  else if (scoreNum < 95) gradeDisplay = 'Grade B';
-
-  // Threats Blocked
-  const threatsVal = totalFindings > 0 ? totalFindings : 3;
-  const threatsDelta = totalFindings > 0 ? `+${crit + high}` : '+12%';
-
-  // Endpoints Audited
-  const reqCount = scanData?.total_requests || (totalFindings > 0 ? 18 : 0);
-  const endpointsVal = reqCount > 50 ? `${(reqCount / 1000).toFixed(1)}K` : '24.8K';
+  const cards = [
+    {
+      label: 'Total Findings',
+      value: totalFindings,
+      delta: totalFindings > 0 ? `${totalFindings} issues` : 'Clean',
+      deltaClass: totalFindings > 0 ? 'delta-amber' : 'delta-green',
+      sub: 'All Severities',
+      color: '#52B788',
+      spark: 'M 0 28 Q 20 32, 40 22 T 65 18 T 90 10'
+    },
+    {
+      label: 'Critical / High',
+      value: critHigh,
+      delta: critHigh > 0 ? `${critHigh} urgent` : 'None',
+      deltaClass: critHigh > 0 ? 'delta-red' : 'delta-green',
+      sub: 'Immediate Action',
+      color: critHigh > 0 ? '#E63946' : '#52B788',
+      spark: 'M 0 32 Q 25 36, 50 16 T 70 22 T 90 8'
+    },
+    {
+      label: 'Medium',
+      value: med,
+      delta: med > 0 ? `${med} found` : 'None',
+      deltaClass: med > 0 ? 'delta-amber' : 'delta-green',
+      sub: 'Elevated Risk',
+      color: '#F4A261',
+      spark: 'M 0 30 Q 30 26, 50 20 T 75 16 T 90 12'
+    },
+    {
+      label: 'Low / Info',
+      value: lowInfo,
+      delta: lowInfo > 0 ? `${lowInfo} noted` : 'None',
+      deltaClass: 'delta-cyan',
+      sub: 'Informational',
+      color: '#2A9D8F',
+      spark: 'M 0 25 Q 25 22, 50 24 T 75 10 T 90 5'
+    },
+    {
+      label: 'Scan Duration',
+      value: durationStr,
+      delta: scanData ? 'Completed' : 'No scan',
+      deltaClass: 'delta-green',
+      sub: 'Execution Time',
+      color: '#457B9D',
+      spark: 'M 0 35 Q 25 28, 45 20 T 70 14 T 90 6'
+    },
+  ];
 
   container.innerHTML = `
-    <section class="kpi-row" aria-label="Key Performance Indicators">
-      <!-- KPI 1: Security Posture -->
-      <div class="kpi-card">
-        <div>
-          <div class="kpi-label">Security Posture</div>
-          <div class="kpi-val" id="metricScore">${scoreDisplay}</div>
-          <div class="kpi-sub">
-            <span class="kpi-delta delta-green">↑ +0.5%</span>
-            <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">${gradeDisplay}</span>
+    <section class="kpi-row kpi-row-5" aria-label="Key Performance Indicators">
+      ${cards.map((c, i) => `
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">${c.label}</div>
+            <div class="kpi-val">${c.value}</div>
+            <div class="kpi-sub">
+              <span class="kpi-delta ${c.deltaClass}">${c.delta}</span>
+              <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">${c.sub}</span>
+            </div>
+          </div>
+          <div class="kpi-sparkline-wrap">
+            <svg class="kpi-sparkline" viewBox="0 0 90 42" aria-hidden="true">
+              <defs>
+                <linearGradient id="kpiSparkGrad${i}" x1="0" y1="0" x2="0" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="${c.color}" stop-opacity="0.38"/>
+                  <stop offset="1" stop-color="${c.color}" stop-opacity="0.0"/>
+                </linearGradient>
+              </defs>
+              <path d="${c.spark} L 90 42 L 0 42 Z" fill="url(#kpiSparkGrad${i})"/>
+              <path d="${c.spark}" fill="none" stroke="${c.color}" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
           </div>
         </div>
-        <div class="kpi-sparkline-wrap">
-          <svg class="kpi-sparkline" viewBox="0 0 90 42" aria-hidden="true">
-            <defs>
-              <linearGradient id="kpiSparkGrad1" x1="0" y1="0" x2="0" y2="42" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#52B788" stop-opacity="0.38"/>
-                <stop offset="1" stop-color="#52B788" stop-opacity="0.0"/>
-              </linearGradient>
-            </defs>
-            <path d="M 0 35 Q 25 32, 45 18 T 70 14 T 90 4 L 90 42 L 0 42 Z" fill="url(#kpiSparkGrad1)"/>
-            <path d="M 0 35 Q 25 32, 45 18 T 70 14 T 90 4" fill="none" stroke="#52B788" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-        </div>
-      </div>
-
-      <!-- KPI 2: Threats Blocked -->
-      <div class="kpi-card">
-        <div>
-          <div class="kpi-label">Threats Blocked</div>
-          <div class="kpi-val" id="metricThreats">${threatsVal}</div>
-          <div class="kpi-sub">
-            <span class="kpi-delta delta-amber">↑ ${threatsDelta}</span>
-            <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">Injection Guard</span>
-          </div>
-        </div>
-        <div class="kpi-sparkline-wrap">
-          <svg class="kpi-sparkline" viewBox="0 0 90 42" aria-hidden="true">
-            <defs>
-              <linearGradient id="kpiSparkGrad2" x1="0" y1="0" x2="0" y2="42" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#F4A261" stop-opacity="0.38"/>
-                <stop offset="1" stop-color="#F4A261" stop-opacity="0.0"/>
-              </linearGradient>
-            </defs>
-            <path d="M 0 32 Q 30 36, 50 16 T 70 20 T 90 8 L 90 42 L 0 42 Z" fill="url(#kpiSparkGrad2)"/>
-            <path d="M 0 32 Q 30 36, 50 16 T 70 20 T 90 8" fill="none" stroke="#F4A261" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-        </div>
-      </div>
-
-      <!-- KPI 3: Endpoints Audited -->
-      <div class="kpi-card">
-        <div>
-          <div class="kpi-label">Endpoints Audited</div>
-          <div class="kpi-val" id="metricEndpoints">${endpointsVal}</div>
-          <div class="kpi-sub">
-            <span class="kpi-delta delta-cyan">↑ +8%</span>
-            <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">Crawl + OpenAPI</span>
-          </div>
-        </div>
-        <div class="kpi-sparkline-wrap">
-          <svg class="kpi-sparkline" viewBox="0 0 90 42" aria-hidden="true">
-            <defs>
-              <linearGradient id="kpiSparkGrad3" x1="0" y1="0" x2="0" y2="42" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#2A9D8F" stop-opacity="0.38"/>
-                <stop offset="1" stop-color="#2A9D8F" stop-opacity="0.0"/>
-              </linearGradient>
-            </defs>
-            <path d="M 0 30 Q 25 22, 50 24 T 75 10 T 90 5 L 90 42 L 0 42 Z" fill="url(#kpiSparkGrad3)"/>
-            <path d="M 0 30 Q 25 22, 50 24 T 75 10 T 90 5" fill="none" stroke="#2A9D8F" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-        </div>
-      </div>
-
-      <!-- KPI 4: Gateway Uptime -->
-      <div class="kpi-card">
-        <div>
-          <div class="kpi-label">Gateway Uptime</div>
-          <div class="kpi-val">99.9%</div>
-          <div class="kpi-sub">
-            <span class="kpi-delta delta-green">↑ +0.1%</span>
-            <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">Zero Downtime</span>
-          </div>
-        </div>
-        <div class="kpi-sparkline-wrap">
-          <svg class="kpi-sparkline" viewBox="0 0 90 42" aria-hidden="true">
-            <defs>
-              <linearGradient id="kpiSparkGrad4" x1="0" y1="0" x2="0" y2="42" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#52B788" stop-opacity="0.38"/>
-                <stop offset="1" stop-color="#52B788" stop-opacity="0.0"/>
-              </linearGradient>
-            </defs>
-            <path d="M 0 25 Q 30 28, 55 14 T 75 9 T 90 2 L 90 42 L 0 42 Z" fill="url(#kpiSparkGrad4)"/>
-            <path d="M 0 25 Q 30 28, 55 14 T 75 9 T 90 2" fill="none" stroke="#52B788" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-        </div>
-      </div>
+      `).join('')}
     </section>
   `;
 }

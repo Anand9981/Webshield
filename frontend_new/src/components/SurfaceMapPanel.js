@@ -3,8 +3,9 @@
  */
 import { escapeHtml } from '../utils/format.js';
 import { toast } from './Toast.js';
+import { router } from '../router.js';
 
-export function renderSurfaceMapPanel(container, surfaceData = null, loading = false, error = null) {
+export function renderSurfaceMapPanel(container, surfaceData = null, loading = false, error = null, baseUrl = '') {
   if (loading) {
     container.innerHTML = `
       <div class="card">
@@ -112,7 +113,7 @@ export function renderSurfaceMapPanel(container, surfaceData = null, loading = f
             Discovered JS Endpoints (${jsEndpoints.length})
           </summary>
           <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px;">
-            ${jsEndpoints.map(ep => `<span class="pill pill-info" style="font-family: var(--font-mono); font-size: 11px;">${escapeHtml(ep)}</span>`).join('')}
+            ${jsEndpoints.map(ep => `<span class="pill pill-info js-ep-pill" data-ep="${escapeHtml(ep)}" style="font-family: var(--font-mono); font-size: 11px; cursor: pointer;" title="Click to copy">${escapeHtml(ep)}</span>`).join('')}
           </div>
         </details>
       ` : ''}
@@ -128,7 +129,7 @@ export function renderSurfaceMapPanel(container, surfaceData = null, loading = f
       const params = Object.keys(r.params || {}).join(', ') || '—';
       const source = r.source || 'crawler';
       return `
-        <tr style="border-bottom: 1px solid var(--border-soft);">
+        <tr class="surface-route-row" data-endpoint="${escapeHtml(r.endpoint)}" style="border-bottom: 1px solid var(--border-soft); cursor: pointer;" title="Click to scan this endpoint">
           <td style="padding: 8px 10px; width: 70px;">
             ${methods.map(m => `<span class="pill pill-info" style="font-size: 9px; padding: 1px 4px;">${m}</span>`).join(' ')}
           </td>
@@ -146,6 +147,37 @@ export function renderSurfaceMapPanel(container, surfaceData = null, loading = f
     }).join('');
   }
 
+  // Route click → Scan & Analyze pre-filled with that endpoint
+  function bindRouteClicks() {
+    container.querySelectorAll('.surface-route-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const ep = row.getAttribute('data-endpoint') || '/';
+        let fullUrl = ep;
+        if (baseUrl && !ep.startsWith('http')) {
+          try {
+            fullUrl = new URL(ep, baseUrl).href;
+          } catch {
+            fullUrl = `${baseUrl.replace(/\/$/, '')}${ep.startsWith('/') ? '' : '/'}${ep}`;
+          }
+        }
+        router.navigate(`#/scan?url=${encodeURIComponent(fullUrl)}`);
+      });
+    });
+  }
+  bindRouteClicks();
+
+  // JS endpoint click → copy to clipboard
+  container.querySelectorAll('.js-ep-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const ep = pill.getAttribute('data-ep');
+      navigator.clipboard?.writeText(ep).then(() => {
+        toast.success(`Copied endpoint: ${ep}`);
+      }).catch(() => {
+        toast.info(ep);
+      });
+    });
+  });
+
   // Filter routes by source
   const sourceFilter = container.querySelector('#surface-source-filter');
   const tableBody = container.querySelector('#surface-table-body');
@@ -156,6 +188,7 @@ export function renderSurfaceMapPanel(container, surfaceData = null, loading = f
       ? routes
       : routes.filter(r => (r.source || 'crawler').toLowerCase().includes(val));
     tableBody.innerHTML = renderRouteRows(filtered);
+    bindRouteClicks();
   });
 
   // Copy JSON

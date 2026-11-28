@@ -9,6 +9,7 @@ const storage = typeof localStorage !== 'undefined'
 
 const initialState = {
   theme: storage.getItem('ws_theme') || 'light',
+  fontSize: storage.getItem('ws_font_size') || 'medium',
   apiUrl: storage.getItem('ws_api_url') || 'http://127.0.0.1:8000',
   activeScan: null,
   scanProgress: null,
@@ -22,6 +23,22 @@ const initialState = {
   selectedFinding: null,
   scanModalOpen: false,
 };
+
+function applyTheme(theme) {
+  if (typeof document === 'undefined') return;
+  let resolved = theme;
+  if (theme === 'auto') {
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    resolved = prefersDark ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', resolved);
+}
+
+function applyFontSize(size) {
+  if (typeof document === 'undefined') return;
+  const map = { small: '13px', medium: '14px', large: '16px' };
+  document.documentElement.style.fontSize = map[size] || '14px';
+}
 
 export class Store {
   constructor(state) {
@@ -37,9 +54,11 @@ export class Store {
     this.state = { ...this.state, ...patch };
     if ('theme' in patch) {
       storage.setItem('ws_theme', patch.theme);
-      if (typeof document !== 'undefined') {
-        document.documentElement.setAttribute('data-theme', patch.theme);
-      }
+      applyTheme(patch.theme);
+    }
+    if ('fontSize' in patch) {
+      storage.setItem('ws_font_size', patch.fontSize);
+      applyFontSize(patch.fontSize);
     }
     if ('apiUrl' in patch) {
       storage.setItem('ws_api_url', patch.apiUrl);
@@ -60,6 +79,5 @@ export class Store {
 }
 
 export const store = new Store(initialState);
-if (typeof document !== 'undefined') {
-  document.documentElement.setAttribute('data-theme', initialState.theme);
-}
+applyTheme(initialState.theme);
+applyFontSize(initialState.fontSize);

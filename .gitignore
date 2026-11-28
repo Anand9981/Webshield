@@ -40,3 +40,8 @@ htmlcov/
 # OS generated
 .DS_Store
 Thumbs.db
+
+# Temporary & Demo files
+*.tmp
+*.bak
+demo_*.html

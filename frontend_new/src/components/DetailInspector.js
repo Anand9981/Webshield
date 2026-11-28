@@ -1,0 +1,242 @@
+/**
+ * WebShield — Detail Inspector Component (Slide-Over Drawer)
+ */
+import { escapeHtml } from '../utils/format.js';
+import { toast } from './Toast.js';
+
+let activeEscHandler = null;
+
+export function renderDetailInspector(container, finding = null, onClose = null) {
+  if (activeEscHandler) {
+    window.removeEventListener('keydown', activeEscHandler);
+    activeEscHandler = null;
+  }
+
+  if (!finding) {
+    container.innerHTML = `
+      <div class="ws-drawer-overlay">
+        <div class="ws-drawer-panel"></div>
+      </div>
+    `;
+    return;
+  }
+
+  const sevLower = (finding.severity || 'info').toLowerCase();
+  
+  // Highlight evidence using payload as pattern if available
+  let highlightedEvidence = escapeHtml(finding.evidence || 'No raw evidence captured.');
+  if (finding.payload && finding.evidence) {
+    try {
+      const escapedPayload = finding.payload.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escapedPayload})`, 'gi');
+      highlightedEvidence = escapeHtml(finding.evidence).replace(
+        regex,
+        '<span class="code-highlight">$1</span>'
+      );
+    } catch (e) {
+      // fallback
+    }
+  }
+
+  container.innerHTML = `
+    <div class="ws-drawer-overlay open" id="inspector-overlay">
+      <div class="ws-drawer-panel" id="inspector-panel">
+        <!-- Header -->
+        <div class="ws-drawer-header">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span class="pill pill-${sevLower}">${finding.severity || 'Info'}</span>
+            <span style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);">
+              ${finding.finding_id || 'WS-000'}
+            </span>
+            <h3 style="font-size: 16px; margin: 0; color: var(--text-primary); font-weight: 700; width: 100%;">
+              ${escapeHtml(finding.title)}
+            </h3>
+          </div>
+          <button id="close-inspector-btn" class="btn-icon" style="flex-shrink: 0;" aria-label="Close">✕</button>
+        </div>
+
+        <!-- Body -->
+        <div class="ws-drawer-body">
+          <!-- 6-Column Metadata Grid -->
+          <div class="card" style="margin-bottom: 20px; background: var(--bg-subtle); padding: 12px;">
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; font-size: 12px;">
+              <div>
+                <span style="color: var(--text-muted); display: block; font-size: 10px; text-transform: uppercase;">Category</span>
+                <strong>${escapeHtml(finding.category || 'General')}</strong>
+              </div>
+              <div>
+                <span style="color: var(--text-muted); display: block; font-size: 10px; text-transform: uppercase;">Confidence</span>
+                <span class="pill pill-safe" style="font-size: 10px; padding: 2px 6px;">${finding.confidence || 'Firm'}</span>
+              </div>
+              <div>
+                <span style="color: var(--text-muted); display: block; font-size: 10px; text-transform: uppercase;">Method</span>
+                <code>${escapeHtml(finding.method || 'GET')}</code>
+              </div>
+              <div style="grid-column: span 2;">
+                <span style="color: var(--text-muted); display: block; font-size: 10px; text-transform: uppercase;">Endpoint</span>
+                <code style="word-break: break-all;">${escapeHtml(finding.endpoint || '/')}</code>
+              </div>
+              <div>
+                <span style="color: var(--text-muted); display: block; font-size: 10px; text-transform: uppercase;">Parameter</span>
+                <code>${escapeHtml(finding.parameter || '—')}</code>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Tabs -->
+          <div class="ws-tabs" id="inspector-tabs">
+            <button class="ws-tab-btn active" data-tab="tab-evidence">Evidence & Payload</button>
+            <button class="ws-tab-btn" data-tab="tab-remediation">Remediation</button>
+            <button class="ws-tab-btn" data-tab="tab-raw">Raw JSON</button>
+          </div>
+
+          <!-- Tab Content 1: Evidence & Payload -->
+          <div id="tab-evidence" class="inspector-tab-content" style="display: block;">
+            <div style="margin-bottom: 16px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+                  Injected Probe / Payload
+                </label>
+                <button class="btn btn-ghost copy-btn" data-copy="payload" style="padding: 2px 8px; font-size: 11px;">Copy</button>
+              </div>
+              <div class="code-box">
+                <code>${escapeHtml(finding.payload || 'N/A (Passive / Header inspection)')}</code>
+              </div>
+            </div>
+
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+                  Captured Evidence & Matches
+                </label>
+                <button class="btn btn-ghost copy-btn" data-copy="evidence" style="padding: 2px 8px; font-size: 11px;">Copy</button>
+              </div>
+              <div class="code-box" style="max-height: 220px;">
+                <pre style="margin: 0; white-space: pre-wrap;"><code>${highlightedEvidence}</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab Content 2: Remediation -->
+          <div id="tab-remediation" class="inspector-tab-content" style="display: none;">
+            <div class="callout" style="margin-bottom: 16px;">
+              <strong style="color: var(--forest); display: block; margin-bottom: 4px;">Recommended Remediation:</strong>
+              ${escapeHtml(finding.remediation || 'Apply defensive parameter encoding, strict input validation, and secure headers.')}
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
+              <button class="btn btn-secondary copy-btn" data-copy="remediation" style="font-size: 12px;">
+                Copy Fix Guidelines
+              </button>
+            </div>
+
+            <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px;">
+              Defensive Implementation Example
+            </label>
+            <div class="code-box">
+              <pre style="margin: 0;"><code># Defensive Header / Parameter Validation Snippet
+# Ensure strict allowlist validation and contextual output encoding.
+response.headers['X-Content-Type-Options'] = 'nosniff'
+response.headers['Content-Security-Policy'] = "default-src 'self'"</code></pre>
+            </div>
+          </div>
+
+          <!-- Tab Content 3: Raw JSON -->
+          <div id="tab-raw" class="inspector-tab-content" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+                Normalized Finding Object
+              </label>
+              <button class="btn btn-ghost copy-btn" data-copy="raw-json" style="padding: 2px 8px; font-size: 11px;">Copy JSON</button>
+            </div>
+            <div class="code-box" style="max-height: 320px;">
+              <pre style="margin: 0;"><code>${escapeHtml(JSON.stringify(finding, null, 2))}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="ws-drawer-footer">
+          <button id="mark-fixed-btn" class="btn btn-ghost" style="font-size: 12px;">
+            Mark as Fixed
+          </button>
+          <button id="export-finding-btn" class="btn btn-secondary" style="font-size: 12px;">
+            Export Finding (JSON)
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Close actions
+  const overlay = container.querySelector('#inspector-overlay');
+  const panel = container.querySelector('#inspector-panel');
+  const closeBtn = container.querySelector('#close-inspector-btn');
+
+  function handleClose() {
+    overlay.classList.remove('open');
+    if (activeEscHandler) {
+      window.removeEventListener('keydown', activeEscHandler);
+      activeEscHandler = null;
+    }
+    if (onClose) onClose();
+  }
+
+  closeBtn.addEventListener('click', handleClose);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) handleClose();
+  });
+
+  activeEscHandler = (e) => {
+    if (e.key === 'Escape') handleClose();
+  };
+  window.addEventListener('keydown', activeEscHandler);
+
+  // Tab switching
+  container.querySelectorAll('#inspector-tabs .ws-tab-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      container.querySelectorAll('#inspector-tabs .ws-tab-btn').forEach(b => b.classList.remove('active'));
+      container.querySelectorAll('.inspector-tab-content').forEach(c => c.style.display = 'none');
+
+      btn.classList.add('active');
+      const tabId = btn.getAttribute('data-tab');
+      const activeContent = container.querySelector(`#${tabId}`);
+      if (activeContent) activeContent.style.display = 'block';
+    });
+  });
+
+  // Copy buttons
+  container.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const type = e.currentTarget.getAttribute('data-copy');
+      let textToCopy = '';
+      if (type === 'payload') textToCopy = finding.payload || '';
+      else if (type === 'evidence') textToCopy = finding.evidence || '';
+      else if (type === 'remediation') textToCopy = finding.remediation || '';
+      else if (type === 'raw-json') textToCopy = JSON.stringify(finding, null, 2);
+
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        toast.success(`Copied ${type} to clipboard!`);
+      }).catch(() => {
+        toast.error('Failed to copy text.');
+      });
+    });
+  });
+
+  // Export finding button
+  container.querySelector('#export-finding-btn').addEventListener('click', () => {
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(finding, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('download', `${finding.finding_id || 'finding'}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    toast.success(`Exported ${finding.finding_id || 'finding'}.json`);
+  });
+
+  // Mark as fixed
+  container.querySelector('#mark-fixed-btn').addEventListener('click', () => {
+    toast.info('Status updated: Verification pending next scan.');
+  });
+}

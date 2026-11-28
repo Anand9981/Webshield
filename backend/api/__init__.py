@@ -1,0 +1,3 @@
+"""
+WebShield — FastAPI Gateway Package
+"""

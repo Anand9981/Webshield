@@ -1,0 +1,11 @@
+id: django-debug-page
+info:
+  name: Django Debug Mode Enabled
+  severity: High
+  description: Django DEBUG = True setting is active, exposing sensitive stack traces and settings.
+  remediation: Set DEBUG = False in Django production settings.py and configure ALLOWED_HOSTS.
+match:
+  type: body_regex
+  pattern: "DEBUG = True"
+  http: GET
+  path: /

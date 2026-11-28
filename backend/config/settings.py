@@ -1,0 +1,43 @@
+"""
+WebShield — Global Settings
+All constants centralized here. Never hardcode elsewhere.
+"""
+import os
+
+# ============ PROJECT PATHS ============
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATA_DIR = os.path.join(PROJECT_ROOT, "data")
+REPORTS_DIR = os.path.join(PROJECT_ROOT, "reports")
+DB_PATH = os.path.join(DATA_DIR, "webshield.db")
+
+# ============ HTTP CLIENT ============
+TIMEOUT = 5.0
+DELAY = 0.1
+MAX_REQUESTS = 100
+MAX_REDIRECTS = 5
+USER_AGENT = "WebShield-Scanner/1.0 (Authorized Security Assessment)"
+
+# ============ TARGET ============
+DEFAULT_URL = "http://127.0.0.1:5000"
+LOCALHOST_PATTERNS = ["127.0.0.1", "localhost", "0.0.0.0", "::1"]
+
+# ============ SEVERITY ============
+SEVERITY_ORDER = ["Critical", "High", "Medium", "Low", "Info"]
+
+SEVERITY_COLORS = {
+    "Critical": "#F43F5E",
+    "High": "#FB923C",
+    "Medium": "#FACC15",
+    "Low": "#38BDF8",
+    "Info": "#A78BFA",
+}
+
+# ============ CHECK CATEGORIES ============
+CATEGORIES = [
+    "Headers", "Cookies", "XSS", "SQLi", "InfoDisclosure",
+    "CSRF", "OpenRedirect", "CORS",
+]
+
+# Ensure directories exist
+os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(REPORTS_DIR, exist_ok=True)

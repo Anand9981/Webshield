@@ -1,0 +1,42 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# SQLite Database & Runtime storage
+data/*.db
+!data/.gitkeep
+
+# Generated Reports
+reports/*.json
+reports/*.html
+reports/*.csv
+!reports/.gitkeep
+
+# Node.js & Frontend
+node_modules/
+frontend_new/node_modules/
+frontend_new/dist/
+dist/
+*.log
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE & Editor configs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated
+.DS_Store
+Thumbs.db

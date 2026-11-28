@@ -1,0 +1,19 @@
+{
+  "name": "webshield-frontend",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.2"
+  }
+}

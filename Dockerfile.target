@@ -1,0 +1,13 @@
+# WebShield Educational Vulnerable Target
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir flask requests beautifulsoup4
+
+COPY backend/vulnerable_test_app.py backend/
+
+EXPOSE 5000
+
+CMD ["python", "backend/vulnerable_test_app.py"]

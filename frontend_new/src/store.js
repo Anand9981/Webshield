@@ -7,9 +7,19 @@ const storage = typeof localStorage !== 'undefined'
   ? localStorage
   : { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
+const savedUser = (() => {
+  try {
+    return JSON.parse(storage.getItem('ws_user') || 'null');
+  } catch {
+    return null;
+  }
+})() || { name: 'Parmanand Sahu', email: 'parmanand@webshield.local' };
+
 const initialState = {
   theme: storage.getItem('ws_theme') || 'light',
   fontSize: storage.getItem('ws_font_size') || 'medium',
+  user: savedUser,
+  loginModalOpen: false,
   apiUrl: storage.getItem('ws_api_url') || 'http://127.0.0.1:8000',
   activeScan: null,
   scanProgress: null,
@@ -36,8 +46,12 @@ function applyTheme(theme) {
 
 function applyFontSize(size) {
   if (typeof document === 'undefined') return;
-  const map = { small: '13px', medium: '14px', large: '16px' };
-  document.documentElement.style.fontSize = map[size] || '14px';
+  const pxMap = { small: '13px', medium: '14px', large: '16px' };
+  const zoomMap = { small: '0.92', medium: '1', large: '1.12' };
+  document.documentElement.style.fontSize = pxMap[size] || '14px';
+  if (document.body) {
+    document.body.style.zoom = zoomMap[size] || '1';
+  }
 }
 
 export class Store {
@@ -62,6 +76,9 @@ export class Store {
     }
     if ('apiUrl' in patch) {
       storage.setItem('ws_api_url', patch.apiUrl);
+    }
+    if ('user' in patch && patch.user) {
+      storage.setItem('ws_user', JSON.stringify(patch.user));
     }
     this.listeners.forEach((listener) => listener(this.state));
   }

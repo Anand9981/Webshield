@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.core.database import init_db
 from backend.api.routes import scan_router, export_router, recon_router, rules_router
+from backend.api.routes.auth import router as auth_router
 from backend.api.ws import router as ws_router
 
 
@@ -59,6 +60,7 @@ app.include_router(scan_router)
 app.include_router(export_router)
 app.include_router(recon_router)
 app.include_router(rules_router)
+app.include_router(auth_router)
 app.include_router(ws_router)
 
 # Mount production frontend bundle if built

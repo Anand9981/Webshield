@@ -571,3 +571,55 @@
     display: none;
   }
 }
+
+
+/* ============================================================================
+   Dark Mode Overrides for Sidebar
+   ============================================================================ */
+[data-theme="dark"] .ws-sidebar {
+  background: linear-gradient(180deg, #0D1914 0%, #12241C 100%);
+  border-right: 1px solid rgba(98, 199, 152, 0.16);
+}
+
+[data-theme="dark"] .sidebar-full-bg-wave {
+  opacity: 0.22;
+}
+
+[data-theme="dark"] .ws-brand-title {
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .ws-nav-item:hover {
+  background: rgba(98, 199, 152, 0.12);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .ws-nav-item.active {
+  background: linear-gradient(135deg, #2D6A4F 0%, #1B4332 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(98, 199, 152, 0.25) inset;
+}
+
+[data-theme="dark"] .ws-sidebar-card {
+  background: linear-gradient(145deg, rgba(22, 46, 36, 0.95) 0%, rgba(16, 34, 26, 0.95) 100%);
+  border-color: rgba(98, 199, 152, 0.22);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .ws-sidebar-card h5 {
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .ws-sidebar-card p {
+  color: #9BB5A6;
+}
+
+[data-theme="dark"] .btn-sidebar-audit {
+  background: linear-gradient(135deg, #4EA87D 0%, #2D6A4F 100%);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .ws-nav-badge {
+  background: rgba(98, 199, 152, 0.2);
+  color: #88D8B0;
+}

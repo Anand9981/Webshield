@@ -7,6 +7,7 @@ import { renderSidebar } from './components/Sidebar.js';
 import { renderHeader } from './components/Header.js';
 import { renderToast } from './components/Toast.js';
 import { renderScanLauncherModal } from './components/ScanLauncher.js';
+import { renderLoginModal } from './components/LoginModal.js';
 
 import { renderOverview, cleanupOverview } from './pages/Overview.js';
 import { renderThreatMonitor, cleanupThreatMonitor } from './pages/ThreatMonitor.js';
@@ -56,14 +57,25 @@ export function initApp() {
     renderHeader(headerContainer, title);
   }
 
-  // Subscribe modal state
+  let lastUserName = store.getState().user?.name;
+
+  // Subscribe modal & user state
   store.subscribe((state) => {
+    if (state.user?.name !== lastUserName) {
+      lastUserName = state.user?.name;
+      renderHeader(headerContainer, currentTitle);
+    }
+
     if (state.scanModalOpen) {
       renderScanLauncherModal(modalContainer, () => {
         modalContainer.innerHTML = '';
       }, (completedScan) => {
         modalContainer.innerHTML = '';
         router.navigate('#/overview');
+      });
+    } else if (state.loginModalOpen) {
+      renderLoginModal(modalContainer, () => {
+        modalContainer.innerHTML = '';
       });
     } else {
       modalContainer.innerHTML = '';

@@ -139,12 +139,18 @@ export function renderScanAnalyze(container, queryParams = {}) {
           </div>
         </div>
 
-        <!-- Row 5: Deep Crawler + Collapsible Advanced Options -->
+        <!-- Row 5: Deep Crawler + Allow Remote + Collapsible Advanced Options -->
         <div style="margin-bottom: 20px;">
-          <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 12px;">
-            <input type="checkbox" id="scan-crawl-checkbox" checked />
-            <span>Enable Deep Crawler (Same-Origin Route &amp; Form Discovery)</span>
-          </label>
+          <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 12px;">
+            <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-secondary);">
+              <input type="checkbox" id="scan-crawl-checkbox" checked />
+              <span>Enable Deep Crawler (Same-Origin Route &amp; Form Discovery)</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-secondary);">
+              <input type="checkbox" id="scan-allow-remote-checkbox" checked />
+              <span>Allow Remote Targets (Public / Staging URLs)</span>
+            </label>
+          </div>
 
           <details class="scan-advanced-details" id="scan-advanced-details">
             <summary class="scan-advanced-summary">
@@ -245,6 +251,7 @@ export function renderScanAnalyze(container, queryParams = {}) {
   const timeoutSlider = container.querySelector('#scan-timeout-slider');
   const timeoutVal = container.querySelector('#scan-timeout-val');
   const crawlCheckbox = container.querySelector('#scan-crawl-checkbox');
+  const allowRemoteCheckbox = container.querySelector('#scan-allow-remote-checkbox');
   const openapiInput = container.querySelector('#scan-openapi-path');
   const idorInput = container.querySelector('#scan-idor-endpoints');
   const authLoginInput = container.querySelector('#scan-auth-login-url');
@@ -398,6 +405,7 @@ export function renderScanAnalyze(container, queryParams = {}) {
       delay: parseFloat(delaySlider.value),
       timeout: parseFloat(timeoutSlider.value),
       crawl: crawlCheckbox.checked,
+      allow_remote: allowRemoteCheckbox ? allowRemoteCheckbox.checked : true,
       openapi_path: openapiInput.value.trim() || null,
     };
 

@@ -68,4 +68,10 @@ export const api = {
   // Custom Rules
   listRules: () => request('/api/rules'),
   reloadRules: () => request('/api/rules/reload', { method: 'POST' }),
+
+  // Auth
+  login: (credentials) => request('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(credentials),
+  }),
 };

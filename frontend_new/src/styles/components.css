@@ -1937,3 +1937,222 @@
 [data-theme="dark"] .tm-heat-cell.lvl-1 { color: var(--mint-300); }
 [data-theme="dark"] .tm-heat-cell.lvl-2 { color: #FDBA74; }
 [data-theme="dark"] .tm-heat-cell.lvl-3 { color: #FCA5A5; }
+
+
+/* Soften Hero Silk Wave in Dark Mode for crisp text contrast */
+[data-theme="dark"] .hero-abstract-wave-wrap {
+  opacity: 0.28;
+}
+
+[data-theme="dark"] .btn-primary {
+  color: #0B1D14;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  color: #0B1D14;
+}
+
+
+/* ============================================================================
+   Compact Hero Banner Sizing
+   ============================================================================ */
+.hero-banner {
+  padding: 20px 32px;
+  margin-bottom: 18px;
+}
+
+.hero-tag {
+  margin-bottom: 8px;
+}
+
+.hero-title {
+  font-size: 23px;
+  margin-bottom: 4px;
+}
+
+.hero-desc {
+  font-size: 13.5px;
+  margin-bottom: 12px;
+}
+
+.hero-graphic-stage {
+  width: 170px;
+  height: 145px;
+}
+
+.emerald-shield-svg {
+  width: 74px;
+  height: 86px;
+}
+
+.orbit-ring {
+  width: 150px;
+  height: 55px;
+}
+
+.pedestal-tier-bottom {
+  width: 145px;
+  height: 22px;
+}
+
+.pedestal-tier-top {
+  width: 120px;
+  height: 18px;
+}
+
+/* ============================================================================
+   Split-Card Login / Switch Account Modal
+   ============================================================================ */
+.ws-login-modal {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  width: 100%;
+  max-width: 780px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-2xl);
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-soft);
+}
+
+@media (max-width: 700px) {
+  .ws-login-modal {
+    grid-template-columns: 1fr;
+  }
+  .ws-login-left {
+    display: none;
+  }
+}
+
+.ws-login-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  cursor: pointer;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.ws-login-left {
+  background: linear-gradient(155deg, #0D1F17 0%, #143325 60%, #1B4332 100%);
+  color: #FFFFFF;
+  padding: 36px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.ws-login-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(98, 199, 152, 0.16);
+  border: 1px solid rgba(98, 199, 152, 0.35);
+  color: #88D8B0;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  margin-bottom: 18px;
+}
+
+.ws-login-left h2 {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  margin: 0 0 12px;
+  font-family: var(--font-heading);
+  color: #FFFFFF;
+}
+
+.ws-login-left p {
+  font-size: 13px;
+  color: #B7D4C4;
+  line-height: 1.55;
+  margin: 0 0 20px;
+}
+
+.ws-login-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.ws-login-pill {
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(136, 216, 176, 0.25);
+  font-size: 11px;
+  font-weight: 600;
+  color: #E2EFE7;
+}
+
+.ws-login-graphic {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.ws-login-right {
+  padding: 40px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--bg-surface);
+}
+
+.ws-login-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--mint-500);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.ws-login-right h3 {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+  font-family: var(--font-heading);
+}
+
+.ws-login-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 0 0 22px;
+}
+
+.ws-login-field {
+  margin-bottom: 14px;
+}
+
+.ws-login-field .input {
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+}
+
+.ws-login-submit {
+  width: 100%;
+  padding: 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin-top: 6px;
+}

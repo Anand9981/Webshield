@@ -14,6 +14,8 @@ import { escapeHtml, truncate } from '../utils/format.js';
 export function renderHeader(container, pageTitle = 'Overview') {
   const state = store.getState();
   const theme = state.theme || 'light';
+  const userName = state.user?.name || 'Parmanand Sahu';
+  const userInitial = userName.trim().charAt(0).toUpperCase() || 'P';
 
   container.innerHTML = `
     <header class="ws-header">
@@ -50,10 +52,10 @@ export function renderHeader(container, pageTitle = 'Overview') {
           <span class="ws-badge-dot"></span>
         </button>
 
-        <!-- User Profile Pill -->
-        <div class="ws-user-pill" id="header-user-profile" title="Signed in as Parmanand Sahu">
-          <div class="ws-user-avatar">P</div>
-          <span class="ws-user-name">Parmanand Sahu</span>
+        <!-- User Profile Pill (Click to Switch / Sign In) -->
+        <div class="ws-user-pill" id="header-user-profile" title="Switch Account / Sign In">
+          <div class="ws-user-avatar">${escapeHtml(userInitial)}</div>
+          <span class="ws-user-name">${escapeHtml(userName)}</span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </div>
 
@@ -92,11 +94,11 @@ export function renderHeader(container, pageTitle = 'Overview') {
     });
   }
 
-  // User Profile pill click
+  // User Profile pill click → open Login / Switch Account modal
   const userProfile = container.querySelector('#header-user-profile');
   if (userProfile) {
     userProfile.addEventListener('click', () => {
-      router.navigate('#/settings');
+      store.setState({ loginModalOpen: true });
     });
   }
 

@@ -3,8 +3,11 @@
  * Features soft silk abstract waves, greeting, live analyzers status, and floating 3D emerald shield.
  */
 import { computePostureScore } from '../utils/chartHelpers.js';
+import { store } from '../store.js';
+import { escapeHtml } from '../utils/format.js';
 
 export function renderPostureBanner(container, scanData = null) {
+  const userName = store.getState().user?.name || 'Parmanand Sahu';
   const targetUrl = scanData?.target_url || scanData?.url || 'http://127.0.0.1:5000';
   const findings = scanData?.findings || [];
   const reqCount = scanData?.total_requests || (findings.length > 0 ? 18 : 0);
@@ -63,7 +66,7 @@ export function renderPostureBanner(container, scanData = null) {
       <div class="hero-text">
         <div class="hero-tag">🛡️ Enterprise Defend &amp; Audit Engine</div>
         <div class="hero-greeting">Welcome back,</div>
-        <h1 class="hero-title">Parmanand Sahu <span>👋</span></h1>
+        <h1 class="hero-title">${escapeHtml(userName)} <span>👋</span></h1>
         <p class="hero-desc">
           Your target environment is <strong>thoroughly audited and running securely</strong>. All security perimeters are operational.
         </p>

@@ -1,0 +1,58 @@
+name: WebShield CI/CD Pipeline
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+jobs:
+  backend-tests:
+    name: Backend Pytest Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run Pytest suite
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-ephemeral-test-secret-key-32bytes' }}
+        run: pytest tests/ -v
+
+  frontend-tests:
+    name: Frontend Vitest & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend_new/package-lock.json
+      - name: Install dependencies, test, and build
+        working-directory: frontend_new
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+  deploy-hook:
+    name: Trigger Cloud Deploy
+    needs: [backend-tests, frontend-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render / Railway Deploy Hook
+        run: |
+          if [ -n "${{ secrets.DEPLOY_WEBHOOK_URL }}" ]; then
+            curl -fsS -X POST "${{ secrets.DEPLOY_WEBHOOK_URL }}"
+          else
+            echo "No DEPLOY_WEBHOOK_URL secret configured; Render/Railway auto-deploy on main push handles deployment."
+          fi

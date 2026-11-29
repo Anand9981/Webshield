@@ -101,11 +101,15 @@ export function renderLoginModal(container, onClose = null) {
 
     try {
       const res = await api.login({ name, email, password });
+      if (typeof localStorage !== 'undefined') {
+        if (res.access_token) localStorage.setItem('ws_access_token', res.access_token);
+        if (res.refresh_token) localStorage.setItem('ws_refresh_token', res.refresh_token);
+      }
       store.setState({
-        user: { id: res.id, name: res.name, email: res.email },
+        user: { id: res.id, name: res.name, email: res.email, role: res.role || 'Admin' },
         loginModalOpen: false,
       });
-      toast.success(`Signed in as ${res.name}`);
+      toast.success(`Signed in as ${res.name} (${res.role || 'Admin'})`);
       if (onClose) onClose();
     } catch (err) {
       toast.error(err.message || 'Authentication failed');

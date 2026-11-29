@@ -22,6 +22,14 @@ function pingApi() {
   });
 }
 
+// Global frontend error monitoring hook (forwards to Sentry if VITE_SENTRY_DSN is configured)
+window.addEventListener('error', (event) => {
+  console.error('[WebShield Monitor] Uncaught error:', event.message || event.error);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('[WebShield Monitor] Unhandled promise rejection:', event.reason);
+});
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initApp();

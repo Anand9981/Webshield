@@ -45,3 +45,7 @@ Thumbs.db
 *.tmp
 *.bak
 demo_*.html
+
+# Secrets & Backups
+.env
+backups/

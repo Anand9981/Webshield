@@ -1,78 +1,164 @@
 """
-WebShield API — Operator Authentication Route (SQLite-backed)
+WebShield API — JWT Authentication, RBAC & Audit Log Routes
 """
-import hashlib
 import os
-import sqlite3
-from fastapi import APIRouter, HTTPException
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from backend.config.settings import DB_PATH
+from backend.core.database import (
+    get_user_by_email,
+    get_user_by_id,
+    create_user,
+    update_user_name,
+    save_refresh_token,
+    get_refresh_token,
+    create_audit_log,
+    list_audit_logs,
+)
+from backend.core.security import (
+    hash_password,
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    get_current_user,
+    require_role,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
 
 
+class RegisterRequest(BaseModel):
+    name: str = "Operator"
+    email: str
+    password: str
+    role: str = "Admin"
+
+
 class LoginRequest(BaseModel):
-    name: str
+    name: Optional[str] = None
     email: str
     password: str
 
 
-def _ensure_users_table(conn: sqlite3.Connection) -> None:
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL,
-            salt TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    conn.commit()
+class RefreshRequest(BaseModel):
+    refresh_token: str
 
 
-def _hash_password(password: str, salt: str) -> str:
-    return hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+def _issue_tokens(user: dict) -> dict:
+    access_token = create_access_token(user)
+    refresh_token, expires_at = create_refresh_token(user)
+    save_refresh_token(refresh_token, user["id"], expires_at)
+    return {
+        "id": user["id"],
+        "name": user.get("name", "Operator"),
+        "email": user["email"],
+        "role": user.get("role", "Admin"),
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+    }
+
+
+@router.post("/register")
+def register_user(req: RegisterRequest, request: Request):
+    """Register a new operator with role (Admin or Viewer) and return JWT tokens."""
+    name = req.name.strip() or "Operator"
+    email = req.email.strip().lower()
+    password = req.password
+    role = req.role.strip().title()
+    if role not in ("Admin", "Viewer"):
+        role = "Viewer"
+
+    if not email or not password:
+        raise HTTPException(status_code=400, detail="Email and password are required.")
+
+    if get_user_by_email(email):
+        raise HTTPException(status_code=409, detail="Email is already registered.")
+
+    salt = os.urandom(16).hex()
+    pw_hash = hash_password(password, salt)
+    user = create_user(name=name, email=email, password_hash=pw_hash, salt=salt, role=role)
+    ip = request.client.host if request.client else None
+    create_audit_log(user["id"], email, "REGISTER", ip_address=ip)
+
+    return {**_issue_tokens(user), "status": "registered"}
 
 
 @router.post("/login")
-def login_or_register(req: LoginRequest):
-    """Authenticate an existing operator or register a new one in SQLite."""
-    name = req.name.strip()
+def login_or_register(req: LoginRequest, request: Request):
+    """Authenticate an operator (or auto-register via UI quick-login) and return Access + Refresh JWT."""
     email = req.email.strip().lower()
     password = req.password
+    name = req.name.strip() if req.name else None
+    ip = request.client.host if request.client else None
 
-    if not name or not email or not password:
-        raise HTTPException(status_code=400, detail="Name, email, and password are required.")
+    if not email or not password:
+        raise HTTPException(status_code=400, detail="Email and password are required.")
 
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    try:
-        _ensure_users_table(conn)
-        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    existing = get_user_by_email(email)
 
-        if row is None:
-            salt = os.urandom(16).hex()
-            pw_hash = _hash_password(password, salt)
-            cur = conn.execute(
-                "INSERT INTO users (name, email, password_hash, salt) VALUES (?, ?, ?, ?)",
-                (name, email, pw_hash, salt),
-            )
-            conn.commit()
-            return {"id": cur.lastrowid, "name": name, "email": email, "status": "registered"}
+    if existing is None:
+        if not name:
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+        salt = os.urandom(16).hex()
+        pw_hash = hash_password(password, salt)
+        user = create_user(name=name, email=email, password_hash=pw_hash, salt=salt, role="Admin")
+        create_audit_log(user["id"], email, "REGISTER", ip_address=ip)
+        return {**_issue_tokens(user), "status": "registered"}
 
-        expected_hash = _hash_password(password, row["salt"])
-        if expected_hash != row["password_hash"]:
-            raise HTTPException(status_code=401, detail="Invalid password for this email.")
+    if hash_password(password, existing["salt"]) != existing["password_hash"]:
+        raise HTTPException(status_code=401, detail="Invalid password for this email.")
 
-        if row["name"] != name:
-            conn.execute("UPDATE users SET name = ? WHERE id = ?", (name, row["id"]))
-            conn.commit()
+    if name and existing["name"] != name:
+        update_user_name(existing["id"], name)
+        existing["name"] = name
 
-        return {"id": row["id"], "name": name, "email": email, "status": "authenticated"}
-    finally:
-        conn.close()
+    create_audit_log(existing["id"], email, "LOGIN", ip_address=ip)
+    return {**_issue_tokens(existing), "status": "authenticated"}
+
+
+@router.post("/refresh")
+def refresh_access_token(req: RefreshRequest):
+    """Issue a new 15-minute access token from a valid 7-day refresh token."""
+    payload = decode_token(req.refresh_token)
+    if payload.get("type") != "refresh":
+        raise HTTPException(status_code=401, detail="Invalid token type. Refresh token required.")
+
+    stored = get_refresh_token(req.refresh_token)
+    if not stored:
+        raise HTTPException(status_code=401, detail="Refresh token not found or revoked.")
+
+    expires_at = stored["expires_at"]
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="Refresh token has expired.")
+
+    user = get_user_by_id(int(payload["sub"]))
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found.")
+
+    return {
+        "access_token": create_access_token(user),
+        "token_type": "bearer",
+    }
+
+
+@router.get("/me")
+def get_me(current_user: dict = Depends(get_current_user)):
+    """Return currently authenticated user profile."""
+    return {
+        "id": current_user["id"],
+        "name": current_user["name"],
+        "email": current_user["email"],
+        "role": current_user["role"],
+    }
+
+
+@router.get("/audit-logs")
+def get_audit_logs(current_user: dict = Depends(require_role("Admin"))):
+    """List recent security audit logs (Admin only)."""
+    return list_audit_logs(limit=100)

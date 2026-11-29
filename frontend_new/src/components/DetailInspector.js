@@ -2,6 +2,7 @@
  * WebShield — Detail Inspector Component (Slide-Over Drawer)
  */
 import { escapeHtml } from '../utils/format.js';
+import { api } from '../api.js';
 import { toast } from './Toast.js';
 
 let activeEscHandler = null;
@@ -124,11 +125,24 @@ export function renderDetailInspector(container, finding = null, onClose = null)
               ${escapeHtml(finding.remediation || 'Apply defensive parameter encoding, strict input validation, and secure headers.')}
             </div>
 
-            <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <select id="ai-tech-stack" class="select" style="width: auto; padding: 6px 10px; font-size: 12px;">
+                  <option value="Flask">Flask</option>
+                  <option value="FastAPI">FastAPI</option>
+                  <option value="Django">Django</option>
+                  <option value="Express">Express.js</option>
+                </select>
+                <button id="ai-fix-btn" class="btn btn-primary" style="font-size: 12px; padding: 7px 14px;">
+                  ✨ Explain &amp; Fix with AI
+                </button>
+              </div>
               <button class="btn btn-secondary copy-btn" data-copy="remediation" style="font-size: 12px;">
                 Copy Fix Guidelines
               </button>
             </div>
+
+            <div id="ai-fix-result" style="display: none; margin-bottom: 16px;"></div>
 
             <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px;">
               Defensive Implementation Example
@@ -239,4 +253,48 @@ response.headers['Content-Security-Policy'] = "default-src 'self'"</code></pre>
   container.querySelector('#mark-fixed-btn').addEventListener('click', () => {
     toast.info('Status updated: Verification pending next scan.');
   });
+
+  // AI Explain & Fix button
+  const aiFixBtn = container.querySelector('#ai-fix-btn');
+  const aiResultBox = container.querySelector('#ai-fix-result');
+  const aiStackSelect = container.querySelector('#ai-tech-stack');
+  if (aiFixBtn && aiResultBox) {
+    aiFixBtn.addEventListener('click', async () => {
+      const stack = aiStackSelect ? aiStackSelect.value : 'Flask';
+      aiFixBtn.disabled = true;
+      aiFixBtn.textContent = '⏳ Generating AI Patch...';
+      aiResultBox.style.display = 'block';
+      aiResultBox.innerHTML = `<div class="skeleton" style="height: 90px; border-radius: var(--radius-md);"></div>`;
+
+      try {
+        const res = await api.aiFix({ finding, tech_stack: stack });
+        aiResultBox.innerHTML = `
+          <div class="callout" style="margin-bottom: 10px; border-left-color: var(--emerald);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+              <strong style="color: var(--forest);">✨ AI Explanation (${escapeHtml(res.tech_stack || stack)})</strong>
+              <span class="pill pill-safe" style="font-size: 10px;">${escapeHtml(res.source || 'ai')}</span>
+            </div>
+            <div style="font-size: 12.5px;">${escapeHtml(res.explanation || '')}</div>
+          </div>
+          <div class="code-box">
+            <button id="copy-ai-patch-btn" class="btn btn-ghost copy-btn" style="padding: 2px 8px; font-size: 11px;">Copy Patch</button>
+            <pre style="margin: 0;"><code>${escapeHtml(res.code_patch || '')}</code></pre>
+          </div>
+        `;
+        const copyPatchBtn = aiResultBox.querySelector('#copy-ai-patch-btn');
+        if (copyPatchBtn) {
+          copyPatchBtn.addEventListener('click', () => {
+            navigator.clipboard?.writeText(res.code_patch || '').then(() => {
+              toast.success('AI code patch copied!');
+            });
+          });
+        }
+      } catch (err) {
+        aiResultBox.innerHTML = `<div style="color: var(--sev-critical); font-size: 12px;">AI fix failed: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        aiFixBtn.disabled = false;
+        aiFixBtn.innerHTML = '✨ Explain &amp; Fix with AI';
+      }
+    });
+  }
 }

@@ -1,145 +1,434 @@
 """
-WebShield — SQLite Persistence Layer
-Tables: scans, findings
+WebShield — SQLAlchemy Persistence Layer (PostgreSQL / Supabase + SQLite fallback)
+Tables: scans, findings, users, refresh_tokens, audit_logs
 """
 import os
-import sqlite3
+from datetime import datetime, timezone
 from typing import List, Optional, Dict
-from backend.config.settings import DB_PATH, DATA_DIR
-from backend.core.models import ScanResult, Finding
+
+from sqlalchemy import (
+    create_engine,
+    Column,
+    Integer,
+    Float,
+    String,
+    Text,
+    ForeignKey,
+    DateTime,
+    inspect,
+    text,
+)
+from sqlalchemy.orm import declarative_base, sessionmaker, relationship
+
+from backend.config.settings import DATABASE_URL, DATA_DIR
+from backend.core.models import ScanResult
+
+Base = declarative_base()
 
 
-def _get_conn():
-    """Get SQLite connection with row factory."""
-    os.makedirs(DATA_DIR, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+class ScanRecord(Base):
+    __tablename__ = "scans"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    target_url = Column(Text, nullable=False)
+    started_at = Column(String(64), nullable=True)
+    duration_seconds = Column(Float, default=0.0)
+    total_findings = Column(Integer, default=0)
+    high_count = Column(Integer, default=0)
+    medium_count = Column(Integer, default=0)
+    low_info_count = Column(Integer, default=0)
+    status = Column(String(32), default="completed")
+
+    findings = relationship(
+        "FindingRecord",
+        back_populates="scan",
+        cascade="all, delete-orphan",
+    )
+
+    def to_dict(self) -> Dict:
+        return {
+            "id": self.id,
+            "target_url": self.target_url,
+            "started_at": self.started_at,
+            "duration_seconds": self.duration_seconds,
+            "total_findings": self.total_findings,
+            "high_count": self.high_count,
+            "medium_count": self.medium_count,
+            "low_info_count": self.low_info_count,
+            "status": self.status or "completed",
+        }
+
+
+class FindingRecord(Base):
+    __tablename__ = "findings"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    scan_id = Column(Integer, ForeignKey("scans.id", ondelete="CASCADE"), nullable=False, index=True)
+    finding_id = Column(String(64), nullable=True)
+    category = Column(String(64), nullable=True)
+    title = Column(Text, nullable=True)
+    severity = Column(String(32), nullable=True)
+    confidence = Column(String(32), nullable=True)
+    endpoint = Column(Text, nullable=True)
+    parameter = Column(String(256), nullable=True)
+    payload = Column(Text, nullable=True)
+    evidence = Column(Text, nullable=True)
+    remediation = Column(Text, nullable=True)
+
+    scan = relationship("ScanRecord", back_populates="findings")
+
+    def to_dict(self) -> Dict:
+        return {
+            "id": self.id,
+            "scan_id": self.scan_id,
+            "finding_id": self.finding_id,
+            "category": self.category,
+            "title": self.title,
+            "severity": self.severity,
+            "confidence": self.confidence,
+            "endpoint": self.endpoint,
+            "parameter": self.parameter,
+            "payload": self.payload,
+            "evidence": self.evidence,
+            "remediation": self.remediation,
+        }
+
+
+class UserRecord(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(128), nullable=False, default="Operator")
+    email = Column(String(255), nullable=False, unique=True, index=True)
+    password_hash = Column(String(128), nullable=False)
+    salt = Column(String(64), nullable=False)
+    role = Column(String(32), nullable=False, default="Admin")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self) -> Dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "email": self.email,
+            "password_hash": self.password_hash,
+            "salt": self.salt,
+            "role": self.role,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class RefreshTokenRecord(Base):
+    __tablename__ = "refresh_tokens"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    token = Column(Text, nullable=False, unique=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self) -> Dict:
+        return {
+            "id": self.id,
+            "token": self.token,
+            "user_id": self.user_id,
+            "expires_at": self.expires_at,
+        }
+
+
+class AuditLogRecord(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_email = Column(String(255), nullable=True)
+    action = Column(String(64), nullable=False)
+    target_url = Column(Text, nullable=True)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    ip_address = Column(String(64), nullable=True)
+
+    def to_dict(self) -> Dict:
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "user_email": self.user_email,
+            "action": self.action,
+            "target_url": self.target_url,
+            "timestamp": self.timestamp.isoformat() if self.timestamp else None,
+            "ip_address": self.ip_address,
+        }
+
+
+def _create_db_engine():
+    if DATABASE_URL.startswith("sqlite"):
+        os.makedirs(DATA_DIR, exist_ok=True)
+        return create_engine(
+            DATABASE_URL,
+            connect_args={"check_same_thread": False},
+            future=True,
+        )
+    return create_engine(
+        DATABASE_URL,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+        future=True,
+    )
+
+
+engine = _create_db_engine()
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
 
 def init_db():
-    """Create tables if not exist."""
-    conn = _get_conn()
-    cur = conn.cursor()
-
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS scans (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            target_url TEXT NOT NULL,
-            started_at TEXT,
-            duration_seconds REAL,
-            total_findings INTEGER,
-            high_count INTEGER,
-            medium_count INTEGER,
-            low_info_count INTEGER
-        )
-    """)
-
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS findings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            scan_id INTEGER NOT NULL,
-            finding_id TEXT,
-            category TEXT,
-            title TEXT,
-            severity TEXT,
-            confidence TEXT,
-            endpoint TEXT,
-            parameter TEXT,
-            payload TEXT,
-            evidence TEXT,
-            remediation TEXT,
-            FOREIGN KEY (scan_id) REFERENCES scans(id) ON DELETE CASCADE
-        )
-    """)
-
-    conn.commit()
-    conn.close()
+    """Create all tables (scans, findings, users, refresh_tokens, audit_logs) and migrate missing columns."""
+    Base.metadata.create_all(bind=engine)
+    try:
+        insp = inspect(engine)
+        if "scans" in insp.get_table_names():
+            cols = {c["name"] for c in insp.get_columns("scans")}
+            if "status" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE scans ADD COLUMN status VARCHAR(32) DEFAULT 'completed'"))
+    except Exception:
+        pass
 
 
 def save_scan(result: ScanResult) -> int:
     """Save scan + findings to DB. Returns scan_id."""
-    conn = _get_conn()
-    cur = conn.cursor()
-
     counts = result.count_by_severity()
     high_count = counts.get("High", 0) + counts.get("Critical", 0)
     medium_count = counts.get("Medium", 0)
     low_info_count = counts.get("Low", 0) + counts.get("Info", 0)
 
-    cur.execute("""
-        INSERT INTO scans (target_url, started_at, duration_seconds,
-                           total_findings, high_count, medium_count, low_info_count)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (
-        result.config.url,
-        result.started_at,
-        result.duration,
-        len(result.findings),
-        high_count,
-        medium_count,
-        low_info_count,
-    ))
-    scan_id = cur.lastrowid
+    with SessionLocal() as session:
+        scan_row = ScanRecord(
+            target_url=result.config.url,
+            started_at=result.started_at,
+            duration_seconds=result.duration,
+            total_findings=len(result.findings),
+            high_count=high_count,
+            medium_count=medium_count,
+            low_info_count=low_info_count,
+        )
+        session.add(scan_row)
+        session.flush()
 
-    for f in result.findings:
-        cur.execute("""
-            INSERT INTO findings (scan_id, finding_id, category, title,
-                                  severity, confidence, endpoint, parameter,
-                                  payload, evidence, remediation)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            scan_id, f.finding_id, f.category, f.title,
-            f.severity, f.confidence, f.endpoint, f.parameter,
-            f.payload, f.evidence, f.remediation,
-        ))
+        for f in result.findings:
+            session.add(
+                FindingRecord(
+                    scan_id=scan_row.id,
+                    finding_id=f.finding_id,
+                    category=f.category,
+                    title=f.title,
+                    severity=f.severity,
+                    confidence=f.confidence,
+                    endpoint=f.endpoint,
+                    parameter=f.parameter,
+                    payload=f.payload,
+                    evidence=f.evidence,
+                    remediation=f.remediation,
+                )
+            )
 
-    conn.commit()
-    conn.close()
+        session.commit()
+        scan_id = scan_row.id
+
     result.scan_id = scan_id
     return scan_id
 
 
+def create_pending_scan(target_url: str, started_at: str) -> int:
+    """Insert a queued scan placeholder and return scan_id immediately."""
+    with SessionLocal() as session:
+        scan_row = ScanRecord(
+            target_url=target_url,
+            started_at=started_at,
+            duration_seconds=0.0,
+            total_findings=0,
+            high_count=0,
+            medium_count=0,
+            low_info_count=0,
+            status="queued",
+        )
+        session.add(scan_row)
+        session.commit()
+        session.refresh(scan_row)
+        return scan_row.id
+
+
+def set_scan_status(scan_id: int, status: str) -> None:
+    """Update status ('queued', 'running', 'completed', 'failed') for a scan."""
+    with SessionLocal() as session:
+        row = session.query(ScanRecord).filter(ScanRecord.id == scan_id).first()
+        if row:
+            row.status = status
+            session.commit()
+
+
+def update_scan_result(scan_id: int, result: ScanResult, status: str = "completed") -> None:
+    """Persist completed scan findings & metrics onto an existing scan_id."""
+    counts = result.count_by_severity()
+    high_count = counts.get("High", 0) + counts.get("Critical", 0)
+    medium_count = counts.get("Medium", 0)
+    low_info_count = counts.get("Low", 0) + counts.get("Info", 0)
+
+    with SessionLocal() as session:
+        scan_row = session.query(ScanRecord).filter(ScanRecord.id == scan_id).first()
+        if not scan_row:
+            return
+        scan_row.duration_seconds = result.duration
+        scan_row.total_findings = len(result.findings)
+        scan_row.high_count = high_count
+        scan_row.medium_count = medium_count
+        scan_row.low_info_count = low_info_count
+        scan_row.status = status
+
+        for f in result.findings:
+            session.add(
+                FindingRecord(
+                    scan_id=scan_id,
+                    finding_id=f.finding_id,
+                    category=f.category,
+                    title=f.title,
+                    severity=f.severity,
+                    confidence=f.confidence,
+                    endpoint=f.endpoint,
+                    parameter=f.parameter,
+                    payload=f.payload,
+                    evidence=f.evidence,
+                    remediation=f.remediation,
+                )
+            )
+        session.commit()
+    result.scan_id = scan_id
+
+
 def list_scans() -> List[Dict]:
     """List all scans (newest first)."""
-    conn = _get_conn()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM scans ORDER BY id DESC")
-    rows = [dict(r) for r in cur.fetchall()]
-    conn.close()
-    return rows
+    with SessionLocal() as session:
+        rows = session.query(ScanRecord).order_by(ScanRecord.id.desc()).all()
+        return [r.to_dict() for r in rows]
 
 
 def get_scan(scan_id: int) -> Optional[Dict]:
     """Get single scan metadata."""
-    conn = _get_conn()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM scans WHERE id = ?", (scan_id,))
-    row = cur.fetchone()
-    conn.close()
-    return dict(row) if row else None
+    with SessionLocal() as session:
+        row = session.query(ScanRecord).filter(ScanRecord.id == scan_id).first()
+        return row.to_dict() if row else None
 
 
 def get_findings(scan_id: int) -> List[Dict]:
     """Get all findings for a scan."""
-    conn = _get_conn()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM findings WHERE scan_id = ?", (scan_id,))
-    rows = [dict(r) for r in cur.fetchall()]
-    conn.close()
-    return rows
+    with SessionLocal() as session:
+        rows = session.query(FindingRecord).filter(FindingRecord.scan_id == scan_id).all()
+        return [r.to_dict() for r in rows]
 
 
 def delete_scan(scan_id: int) -> bool:
     """Delete scan + its findings."""
-    conn = _get_conn()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM findings WHERE scan_id = ?", (scan_id,))
-    cur.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
-    deleted = cur.rowcount > 0
-    conn.commit()
-    conn.close()
-    return deleted
+    with SessionLocal() as session:
+        row = session.query(ScanRecord).filter(ScanRecord.id == scan_id).first()
+        if not row:
+            return False
+        session.delete(row)
+        session.commit()
+        return True
+
+
+def get_user_by_email(email: str) -> Optional[Dict]:
+    """Fetch operator account by email."""
+    with SessionLocal() as session:
+        row = session.query(UserRecord).filter(UserRecord.email == email).first()
+        return row.to_dict() if row else None
+
+
+def get_user_by_id(user_id: int) -> Optional[Dict]:
+    """Fetch operator account by ID."""
+    with SessionLocal() as session:
+        row = session.query(UserRecord).filter(UserRecord.id == user_id).first()
+        return row.to_dict() if row else None
+
+
+def create_user(name: str, email: str, password_hash: str, salt: str, role: str = "Admin") -> Dict:
+    """Create a new operator account."""
+    with SessionLocal() as session:
+        user = UserRecord(
+            name=name,
+            email=email,
+            password_hash=password_hash,
+            salt=salt,
+            role=role,
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        return user.to_dict()
+
+
+def update_user_name(user_id: int, name: str) -> None:
+    """Update operator display name."""
+    with SessionLocal() as session:
+        row = session.query(UserRecord).filter(UserRecord.id == user_id).first()
+        if row:
+            row.name = name
+            session.commit()
+
+
+def save_refresh_token(token: str, user_id: int, expires_at: datetime) -> None:
+    """Persist a refresh token in DB."""
+    with SessionLocal() as session:
+        session.add(RefreshTokenRecord(token=token, user_id=user_id, expires_at=expires_at))
+        session.commit()
+
+
+def get_refresh_token(token: str) -> Optional[Dict]:
+    """Look up a stored refresh token."""
+    with SessionLocal() as session:
+        row = session.query(RefreshTokenRecord).filter(RefreshTokenRecord.token == token).first()
+        return row.to_dict() if row else None
+
+
+def revoke_refresh_token(token: str) -> None:
+    """Revoke/delete a refresh token."""
+    with SessionLocal() as session:
+        row = session.query(RefreshTokenRecord).filter(RefreshTokenRecord.token == token).first()
+        if row:
+            session.delete(row)
+            session.commit()
+
+
+def create_audit_log(
+    user_id: Optional[int],
+    user_email: Optional[str],
+    action: str,
+    target_url: Optional[str] = None,
+    ip_address: Optional[str] = None,
+) -> Dict:
+    """Record an audit log entry."""
+    with SessionLocal() as session:
+        entry = AuditLogRecord(
+            user_id=user_id,
+            user_email=user_email,
+            action=action,
+            target_url=target_url,
+            ip_address=ip_address,
+        )
+        session.add(entry)
+        session.commit()
+        session.refresh(entry)
+        return entry.to_dict()
+
+
+def list_audit_logs(limit: int = 100) -> List[Dict]:
+    """Return recent audit logs (newest first)."""
+    with SessionLocal() as session:
+        rows = (
+            session.query(AuditLogRecord)
+            .order_by(AuditLogRecord.id.desc())
+            .limit(limit)
+            .all()
+        )
+        return [r.to_dict() for r in rows]
 
 
 # Auto-init on import

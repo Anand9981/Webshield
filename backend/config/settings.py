@@ -10,6 +10,17 @@ DATA_DIR = os.environ.get("WEBSHIELD_DATA_DIR", os.path.join(PROJECT_ROOT, "data
 REPORTS_DIR = os.path.join(PROJECT_ROOT, "reports")
 DB_PATH = os.environ.get("WEBSHIELD_DB_PATH", os.path.join(DATA_DIR, "webshield.db"))
 
+def get_database_url() -> str:
+    """Return PostgreSQL DATABASE_URL (Supabase/Railway/Render) or fallback to local SQLite."""
+    raw = os.environ.get("DATABASE_URL", "").strip()
+    if raw:
+        if raw.startswith("postgres://"):
+            raw = raw.replace("postgres://", "postgresql://", 1)
+        return raw
+    return f"sqlite:///{DB_PATH}"
+
+DATABASE_URL = get_database_url()
+
 # ============ HTTP CLIENT ============
 TIMEOUT = 5.0
 DELAY = 0.1
@@ -35,7 +46,7 @@ SEVERITY_COLORS = {
 # ============ CHECK CATEGORIES ============
 CATEGORIES = [
     "Headers", "Cookies", "XSS", "SQLi", "InfoDisclosure",
-    "CSRF", "OpenRedirect", "CORS",
+    "CSRF", "OpenRedirect", "CORS", "SSL_TLS", "LFI", "SSRF", "DNSRecon",
 ]
 
 # Ensure directories exist

@@ -19,6 +19,10 @@ export const ALL_CATEGORIES = [
   'CSRF',
   'OpenRedirect',
   'CORS',
+  'SSL_TLS',
+  'LFI',
+  'SSRF',
+  'DNSRecon',
 ];
 
 export function groupFindings(findings = [], key = 'severity') {

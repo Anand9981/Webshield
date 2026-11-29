@@ -1,33 +1,73 @@
 /**
- * WebShield — API Client Wrapper
- * Handles scan triggering, history fetching, exports, diff comparisons, and recon.
+ * WebShield — API Client Wrapper (with JWT Bearer Auth + Auto-Refresh)
+ * Handles scan triggering, history fetching, exports, diff comparisons, recon, and auth.
  */
 import { store } from './store.js';
 
 function getBaseUrl() {
-  // If running via Vite proxy, empty string or relative path uses proxy; otherwise store.apiUrl
   return '';
 }
 
-async function request(path, options = {}) {
+function getAccessToken() {
+  return typeof localStorage !== 'undefined' ? localStorage.getItem('ws_access_token') : null;
+}
+
+function getRefreshToken() {
+  return typeof localStorage !== 'undefined' ? localStorage.getItem('ws_refresh_token') : null;
+}
+
+async function tryRefreshToken() {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return false;
+  try {
+    const res = await fetch(`${getBaseUrl()}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (data.access_token && typeof localStorage !== 'undefined') {
+      localStorage.setItem('ws_access_token', data.access_token);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+async function request(path, options = {}, retryOnAuth = true) {
   const url = `${getBaseUrl()}${path}`;
+  const token = getAccessToken();
   const headers = {
     'Content-Type': 'application/json',
-    ...(options.headers || {})
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
   };
 
   try {
     const res = await fetch(url, { ...options, headers });
+
+    if (res.status === 401 && retryOnAuth && !path.startsWith('/api/auth/')) {
+      const refreshed = await tryRefreshToken();
+      if (refreshed) {
+        return request(path, options, false);
+      }
+      store.setState({ loginModalOpen: true });
+    }
+
     if (!res.ok) {
       let errorMsg = `HTTP Error ${res.status}`;
       try {
         const errJson = await res.json();
         errorMsg = errJson.detail || errorMsg;
-      } catch (e) {
+      } catch {
         // fallback
       }
       throw new Error(errorMsg);
     }
+
     const contentType = res.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       return await res.json();
@@ -46,7 +86,7 @@ export const api = {
   // Scans
   scan: (scanRequest) => request('/api/scan', {
     method: 'POST',
-    body: JSON.stringify(scanRequest)
+    body: JSON.stringify(scanRequest),
   }),
   listScans: async () => {
     const rows = await request('/api/scans');
@@ -69,9 +109,20 @@ export const api = {
   listRules: () => request('/api/rules'),
   reloadRules: () => request('/api/rules/reload', { method: 'POST' }),
 
-  // Auth
+  // Auth & Audit Logs
   login: (credentials) => request('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify(credentials),
+  }),
+  register: (payload) => request('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  auditLogs: () => request('/api/auth/audit-logs'),
+
+  // AI Remediation
+  aiFix: (payload) => request('/api/ai/fix', {
+    method: 'POST',
+    body: JSON.stringify(payload),
   }),
 };

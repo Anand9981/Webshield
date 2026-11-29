@@ -2,16 +2,29 @@
 WebShield API — FastAPI Gateway Entry Point
 """
 import os
+import sentry_sdk
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from backend.core.database import init_db
+from backend.core.limiter import limiter
 from backend.api.routes import scan_router, export_router, recon_router, rules_router
 from backend.api.routes.auth import router as auth_router
+from backend.api.routes.ai import router as ai_router
 from backend.api.ws import router as ws_router
 
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        traces_sample_rate=0.2,
+        environment=os.environ.get("WEBSHIELD_ENV", "production"),
+    )
 
 app = FastAPI(
     title="WebShield API",
@@ -19,20 +32,25 @@ app = FastAPI(
     description="REST & WebSocket Gateway for WebShield Security Audit Platform",
 )
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
+
+extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
         "http://localhost:8000",
         "http://127.0.0.1:8000",
+        *extra_origins,
     ],
     allow_origin_regex=r"https://.*\.(onrender\.com|up\.railway\.app)",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -62,6 +80,7 @@ app.include_router(export_router)
 app.include_router(recon_router)
 app.include_router(rules_router)
 app.include_router(auth_router)
+app.include_router(ai_router)
 app.include_router(ws_router)
 
 # Mount production frontend bundle if built

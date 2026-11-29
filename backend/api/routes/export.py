@@ -10,6 +10,7 @@ from backend.api.routes.scan import hydrate_scan_result
 from backend.reporting.json_reporter import save_json
 from backend.reporting.html_reporter import save_html
 from backend.reporting.csv_reporter import save_csv
+from backend.reporting.pdf_reporter import save_pdf
 
 logger = logging.getLogger("webshield.api.export")
 router = APIRouter(prefix="/api", tags=["Exports"])
@@ -43,3 +44,9 @@ def export_html(scan_id: int):
 def export_csv(scan_id: int):
     """Generate and download a CSV report for a scan."""
     return _export_or_404(scan_id, save_csv, "text/csv")
+
+
+@router.get("/scans/{scan_id}/export/pdf")
+def export_pdf(scan_id: int):
+    """Generate and download an executive PDF report for a scan."""
+    return _export_or_404(scan_id, save_pdf, "application/pdf")

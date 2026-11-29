@@ -13,6 +13,10 @@ from backend.checks.cors_check import CORSCheck
 from backend.checks.idor_check import IDORCheck
 from backend.checks.api_fuzz_check import APIFuzzCheck
 from backend.checks.yaml_rules_check import YamlRuleCheck
+from backend.checks.ssl_tls_check import SSLTLSCheck
+from backend.checks.lfi_check import LFICheck
+from backend.checks.ssrf_check import SSRFCheck
+from backend.checks.dns_recon_check import DNSReconCheck
 
 AVAILABLE_CHECKS = {
     "Headers": HeadersCheck,
@@ -23,6 +27,10 @@ AVAILABLE_CHECKS = {
     "CSRF": CSRFCheck,
     "OpenRedirect": OpenRedirectCheck,
     "CORS": CORSCheck,
+    "SSL_TLS": SSLTLSCheck,
+    "LFI": LFICheck,
+    "SSRF": SSRFCheck,
+    "DNSRecon": DNSReconCheck,
     "IDOR": IDORCheck,
     "APIFuzz": APIFuzzCheck,
     "CustomRules": YamlRuleCheck,

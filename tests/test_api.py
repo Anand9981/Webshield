@@ -17,8 +17,25 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 from backend.api.main import app
+from backend.core.limiter import limiter
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+def _auth_headers():
+    res = client.post(
+        "/api/auth/login",
+        json={"name": "Test Admin", "email": "test_admin@webshield.local", "password": "TestPassword123!"},
+    )
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 def test_api_health():
@@ -35,9 +52,10 @@ def test_api_scan_trigger(vuln_server):
     payload = {
         "url": vuln_server,
         "crawl": False,
+        "async_mode": False,
         "checks_enabled": ["Headers", "Cookies", "XSS"]
     }
-    res = client.post("/api/scan", json=payload)
+    res = client.post("/api/scan", json=payload, headers=_auth_headers())
     assert res.status_code == 200
     data = res.json()
     assert "scan_id" in data
@@ -47,7 +65,7 @@ def test_api_scan_trigger(vuln_server):
 
 def test_api_list_scans():
     """Verify GET /api/scans returns an array of scan summaries."""
-    res = client.get("/api/scans")
+    res = client.get("/api/scans", headers=_auth_headers())
     assert res.status_code == 200
     scans = res.json()
     assert isinstance(scans, list)
@@ -58,10 +76,11 @@ def test_api_list_scans():
 
 def test_api_scan_detail(vuln_server):
     """Verify GET /api/scans/{id} returns full scan results with findings."""
-    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers"]})
+    headers = _auth_headers()
+    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=headers)
     scan_id = scan_res.json()["scan_id"]
 
-    res = client.get(f"/api/scans/{scan_id}")
+    res = client.get(f"/api/scans/{scan_id}", headers=headers)
     assert res.status_code == 200
     detail = res.json()
     assert detail["scan_id"] == scan_id
@@ -71,7 +90,7 @@ def test_api_scan_detail(vuln_server):
 
 def test_api_export_json(vuln_server):
     """Verify GET /api/scans/{id}/export/json generates valid JSON export."""
-    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers"]})
+    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=_auth_headers())
     scan_id = scan_res.json()["scan_id"]
 
     res = client.get(f"/api/scans/{scan_id}/export/json")
@@ -82,7 +101,7 @@ def test_api_export_json(vuln_server):
 
 def test_api_export_html(vuln_server):
     """Verify GET /api/scans/{id}/export/html generates valid HTML content."""
-    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers"]})
+    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=_auth_headers())
     scan_id = scan_res.json()["scan_id"]
 
     res = client.get(f"/api/scans/{scan_id}/export/html")
@@ -92,7 +111,7 @@ def test_api_export_html(vuln_server):
 
 def test_api_export_csv(vuln_server):
     """Verify GET /api/scans/{id}/export/csv generates valid CSV lines."""
-    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers"]})
+    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=_auth_headers())
     scan_id = scan_res.json()["scan_id"]
 
     res = client.get(f"/api/scans/{scan_id}/export/csv")
@@ -103,10 +122,11 @@ def test_api_export_csv(vuln_server):
 
 def test_api_compare(vuln_server):
     """Verify GET /api/scans/compare compares two scans."""
-    scan_1 = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers", "Cookies"]}).json()["scan_id"]
-    scan_2 = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers"]}).json()["scan_id"]
+    headers = _auth_headers()
+    scan_1 = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers", "Cookies"]}, headers=headers).json()["scan_id"]
+    scan_2 = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=headers).json()["scan_id"]
 
-    res = client.get(f"/api/scans/compare?a={scan_1}&b={scan_2}")
+    res = client.get(f"/api/scans/compare?a={scan_1}&b={scan_2}", headers=headers)
     assert res.status_code == 200
     diff = res.json()
     assert "baseline" in diff

@@ -1,14 +1,34 @@
 """
-WebShield — Input Validation & Safety Guards
+WebShield — Input Validation & SSRF Safety Guards
 """
+import ipaddress
+import os
+import socket
 from urllib.parse import urlparse
 from typing import Dict
 from backend.config.settings import LOCALHOST_PATTERNS
 
 
 class ValidationError(Exception):
-    """Raised on invalid input."""
+    """Raised on invalid input or blocked SSRF target."""
     pass
+
+
+BLOCKED_METADATA_HOSTS = {
+    "169.254.169.254",
+    "metadata.google.internal",
+    "metadata.goog",
+    "100.100.100.200",
+}
+
+
+def is_cloud_environment() -> bool:
+    """Detect whether WebShield is running in a cloud deployment (Render / Railway)."""
+    return bool(
+        os.environ.get("RENDER")
+        or os.environ.get("RAILWAY_ENVIRONMENT")
+        or os.environ.get("WEBSHIELD_CLOUD_MODE") == "1"
+    )
 
 
 def validate_url(url: str) -> str:
@@ -30,8 +50,60 @@ def validate_url(url: str) -> str:
 def is_localhost(url: str) -> bool:
     """Check if URL points to localhost."""
     parsed = urlparse(url)
-    host = parsed.hostname or ""
+    host = (parsed.hostname or "").lower()
     return any(p in host for p in LOCALHOST_PATTERNS)
+
+
+def _check_ssrf_ip(ip_str: str, cloud_mode: bool) -> None:
+    """Block cloud metadata, link-local, RFC1918 private IPs, and loopback in cloud mode."""
+    try:
+        ip_obj = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return
+
+    if ip_obj.is_link_local or str(ip_obj) in BLOCKED_METADATA_HOSTS:
+        raise ValidationError(f"SSRF protection: blocked link-local/metadata IP ({ip_str}).")
+
+    if ip_obj.is_private and not ip_obj.is_loopback:
+        raise ValidationError(f"SSRF protection: blocked internal/private network IP ({ip_str}).")
+
+    if ip_obj.is_multicast or ip_obj.is_reserved:
+        raise ValidationError(f"SSRF protection: blocked reserved IP ({ip_str}).")
+
+    if cloud_mode and (ip_obj.is_loopback or ip_obj.is_unspecified):
+        raise ValidationError(
+            f"SSRF protection: localhost/loopback ({ip_str}) is blocked in cloud mode. Provide a public URL."
+        )
+
+
+def enforce_ssrf_protection(url: str) -> None:
+    """Block internal IPs, cloud metadata endpoints, and localhost when deployed in cloud."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower().strip()
+    cloud_mode = is_cloud_environment()
+
+    if host in BLOCKED_METADATA_HOSTS or host.endswith(".internal") or host.endswith(".local"):
+        raise ValidationError(f"SSRF protection: blocked internal/metadata host '{host}'.")
+
+    if cloud_mode and (host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or is_localhost(url)):
+        raise ValidationError(
+            "SSRF protection: localhost targets are blocked in cloud deployments. Enter a public URL."
+        )
+
+    # Check direct IP literal
+    _check_ssrf_ip(host, cloud_mode)
+
+    # Resolve hostname if not an IP literal (best-effort; ignore offline DNS errors)
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(host, None)
+            for info in infos:
+                resolved_ip = info[4][0]
+                _check_ssrf_ip(resolved_ip, cloud_mode)
+        except socket.gaierror:
+            pass
 
 
 def parse_params(param_str: str) -> Dict[str, str]:
@@ -53,7 +125,8 @@ def parse_params(param_str: str) -> Dict[str, str]:
 
 
 def enforce_safety(url: str, allow_remote: bool = False) -> None:
-    """Refuse non-localhost unless explicitly allowed."""
+    """Enforce SSRF protection and refuse non-localhost unless explicitly allowed."""
+    enforce_ssrf_protection(url)
     if not allow_remote and not is_localhost(url):
         raise ValidationError(
             f"Refusing to scan non-localhost URL: {url}\n"

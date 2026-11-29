@@ -48,7 +48,7 @@ export function renderExportStation(container, activeScan = null) {
 
       <div class="grid-12">
         <!-- JSON Card -->
-        <div class="col-4 card card-lift" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div class="col-3 card card-lift" style="display: flex; flex-direction: column; justify-content: space-between;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <span style="font-size: 24px;">⚙️</span>
@@ -65,7 +65,7 @@ export function renderExportStation(container, activeScan = null) {
         </div>
 
         <!-- HTML Card -->
-        <div class="col-4 card card-lift" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div class="col-3 card card-lift" style="display: flex; flex-direction: column; justify-content: space-between;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <span style="font-size: 24px;">📄</span>
@@ -82,7 +82,7 @@ export function renderExportStation(container, activeScan = null) {
         </div>
 
         <!-- CSV Card -->
-        <div class="col-4 card card-lift" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div class="col-3 card card-lift" style="display: flex; flex-direction: column; justify-content: space-between;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <span style="font-size: 24px;">📊</span>
@@ -97,12 +97,29 @@ export function renderExportStation(container, activeScan = null) {
             Download CSV
           </button>
         </div>
+
+        <!-- PDF Executive Report Card -->
+        <div class="col-3 card card-lift" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 24px;">📕</span>
+              <span id="size-pdf" class="pill pill-info skeleton" style="min-width: 48px; height: 18px;"></span>
+            </div>
+            <h4 style="margin: 0 0 6px;">PDF Executive Report</h4>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 16px;">
+              Branded executive PDF summary ready for client sign-off and compliance archives.
+            </p>
+          </div>
+          <button class="btn btn-primary download-btn" data-fmt="pdf" style="width: 100%;">
+            Download PDF
+          </button>
+        </div>
       </div>
     </div>
   `;
 
   // Fetch HEAD sizes in background
-  ['json', 'html', 'csv'].forEach(fmt => {
+  ['json', 'html', 'csv', 'pdf'].forEach(fmt => {
     const badge = container.querySelector(`#size-${fmt}`);
     fetch(`/api/scans/${scanId}/export/${fmt}`, { method: 'HEAD' })
       .then(res => {

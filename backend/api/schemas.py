@@ -37,6 +37,7 @@ class ScanRequest(BaseModel):
     idor_profile: Optional[IDORProfileSchema] = None
     openapi_path: Optional[str] = None
     job_id: Optional[int] = Field(default=None, description="Optional client channel ID for WebSocket progress")
+    async_mode: bool = Field(default=True, description="Queue scan in background and return 202 Accepted")
 
 
 class FindingSchema(BaseModel):

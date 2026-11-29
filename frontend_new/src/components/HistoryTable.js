@@ -185,6 +185,9 @@ export function renderHistoryTable(
         </div>
 
         <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <a href="/api/scans/${selectedScan.scan_id}/export/pdf" download="webshield-${selectedScan.scan_id}.pdf" class="btn btn-secondary" style="font-size: 12px;">
+            📕 Download PDF Executive Report
+          </a>
           <a href="/api/scans/${selectedScan.scan_id}/export/html" download="webshield-${selectedScan.scan_id}.html" class="btn btn-secondary" style="font-size: 12px;">
             📄 Download HTML Report
           </a>

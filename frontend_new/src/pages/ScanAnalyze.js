@@ -16,6 +16,8 @@ const CHECK_GROUPS = [
       { id: 'Cookies', label: 'Cookies', desc: 'HttpOnly, Secure, SameSite' },
       { id: 'InfoDisclosure', label: 'Info Disclosure', desc: 'Stack traces, server leaks' },
       { id: 'CORS', label: 'CORS', desc: 'Wildcard & origin reflection' },
+      { id: 'SSL_TLS', label: 'SSL / TLS', desc: 'Cert expiry & weak TLS 1.0/1.1' },
+      { id: 'DNSRecon', label: 'DNS & security.txt', desc: 'RFC 9116 & DNS profile' },
     ],
   },
   {
@@ -25,6 +27,8 @@ const CHECK_GROUPS = [
       { id: 'SQLi', label: 'SQL Injection (SQLi)', desc: 'Error & boolean probes' },
       { id: 'CSRF', label: 'CSRF Protection', desc: 'Token & origin validation' },
       { id: 'OpenRedirect', label: 'Open Redirect', desc: 'Unvalidated redirect params' },
+      { id: 'LFI', label: 'Path Traversal (LFI)', desc: '../../etc/passwd & win.ini' },
+      { id: 'SSRF', label: 'SSRF Probe', desc: 'Cloud metadata & internal fetch' },
     ],
   },
 ];
@@ -466,6 +470,62 @@ export function renderScanAnalyze(container, queryParams = {}) {
 
     try {
       const res = await api.scan(payload);
+      if (cancelled) return;
+
+      let fullScan = res;
+      if (res?.status === 'queued' && res?.scan_id) {
+        progressStatus.textContent = `Scan #${res.scan_id} queued — listening on /ws/scan/${res.scan_id}...`;
+        fullScan = await new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = async () => {
+            if (settled || cancelled) return;
+            settled = true;
+            clearInterval(pollTimer);
+            try {
+              const detail = await api.getScan(res.scan_id);
+              resolve(detail);
+            } catch (e) {
+              reject(e);
+            }
+          };
+
+          wsClient.connect(String(res.scan_id), (wsData) => {
+            if (cancelled) return;
+            if (wsData.pct) {
+              progressFill.style.width = `${wsData.pct}%`;
+              progressPct.textContent = `${wsData.pct}%`;
+            }
+            if (wsData.module && wsData.module !== 'done') {
+              progressStatus.textContent = `Analyzer: ${wsData.module} — ${wsData.message || 'Scanning...'}`;
+            }
+            if (wsData.event === 'completed' || wsData.event === 'scan_completed') {
+              finish();
+            } else if (wsData.event === 'failed') {
+              settled = true;
+              clearInterval(pollTimer);
+              reject(new Error(wsData.message || 'Worker scan failed'));
+            }
+          });
+
+          const pollTimer = setInterval(async () => {
+            if (settled || cancelled) { clearInterval(pollTimer); return; }
+            try {
+              const check = await api.getScan(res.scan_id);
+              if (check.status === 'completed') finish();
+              else if (check.status === 'failed') {
+                settled = true;
+                clearInterval(pollTimer);
+                reject(new Error('Background scan failed'));
+              }
+            } catch { /* retry next tick */ }
+          }, 1200);
+        });
+      } else if (res?.scan_id) {
+        try {
+          fullScan = await api.getScan(res.scan_id);
+        } catch { /* fallback to res */ }
+      }
+
       clearInterval(timer);
       if (cancelled) return;
 
@@ -473,14 +533,7 @@ export function renderScanAnalyze(container, queryParams = {}) {
       renderPerCheckStatus(checks, checks.length, completedSet);
       progressFill.style.width = '100%';
       progressPct.textContent = '100%';
-      progressStatus.textContent = `✅ Scan Complete! ${res.total_findings ?? res.findings?.length ?? 0} findings discovered.`;
-
-      let fullScan = res;
-      if (res?.scan_id) {
-        try {
-          fullScan = await api.getScan(res.scan_id);
-        } catch { /* fallback to res */ }
-      }
+      progressStatus.textContent = `✅ Scan Complete! ${fullScan.total_findings ?? fullScan.findings?.length ?? 0} findings discovered.`;
 
       store.setState({ activeScan: fullScan });
       toast.success(`Scan complete! Redirecting to Dashboard...`);

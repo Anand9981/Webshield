@@ -3,15 +3,27 @@ WebShield API — Scan, History & Diff Routes
 """
 import asyncio
 import logging
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 
 from backend.config.settings import CATEGORIES
 from backend.core.models import ScanConfig, ScanResult, Finding
 from backend.core.validator import validate_url, parse_params, enforce_safety, ValidationError
 from backend.core.engine import run_scan
-from backend.core.database import save_scan, list_scans, get_scan, get_findings, delete_scan
+from backend.core.database import (
+    save_scan,
+    create_pending_scan,
+    list_scans,
+    get_scan,
+    get_findings,
+    delete_scan,
+    create_audit_log,
+)
+from backend.worker import run_scan_worker
+from backend.core.limiter import limiter
+from backend.core.security import get_current_user, require_role
 from backend.api.ws import broadcast_progress
 from backend.api.schemas import (
     ScanRequest,
@@ -74,7 +86,7 @@ def hydrate_scan_result(scan_id: int) -> Optional[ScanResult]:
         )
         for r in rows
     ]
-    return ScanResult(
+    res_obj = ScanResult(
         config=ScanConfig(url=meta.get("target_url", "http://127.0.0.1:5000")),
         findings=findings,
         started_at=meta.get("started_at") or "",
@@ -82,9 +94,11 @@ def hydrate_scan_result(scan_id: int) -> Optional[ScanResult]:
         total_requests=len(findings) * 2 if findings else 0,
         scan_id=meta.get("id"),
     )
+    res_obj.status = meta.get("status") or "completed"
+    return res_obj
 
 
-def _to_scan_response(res: ScanResult) -> ScanResponse:
+def _to_scan_response(res: ScanResult, status: str = "completed") -> ScanResponse:
     counts = res.count_by_severity()
     posture = compute_posture(counts)
     return ScanResponse(
@@ -98,7 +112,7 @@ def _to_scan_response(res: ScanResult) -> ScanResponse:
         score=posture["score"],
         grade=posture["grade"],
         grade_label=posture["grade_label"],
-        status="completed",
+        status=status,
         findings=[FindingSchema(**f.to_dict()) for f in res.findings],
     )
 
@@ -108,8 +122,15 @@ def _finding_key(f: Finding):
 
 
 @router.post("/scan", response_model=ScanResponse)
-async def trigger_scan(req: ScanRequest):
-    """Validate target URL, run scan engine in threadpool, persist to SQLite, and return ScanResponse."""
+@limiter.limit("5/minute")
+async def trigger_scan(
+    req: ScanRequest,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    current_user: Dict[str, Any] = Depends(require_role("Admin")),
+):
+    """Validate target URL, queue scan in background (202 Accepted) or run sync if async_mode=False."""
     try:
         clean_url = validate_url(req.url)
         enforce_safety(clean_url, allow_remote=req.allow_remote)
@@ -132,8 +153,28 @@ async def trigger_scan(req: ScanRequest):
         checks_enabled=checks,
     )
 
-    loop = asyncio.get_running_loop()
     channel_id = req.job_id if req.job_id is not None else 0
+
+    if req.async_mode:
+        started_at = datetime.now(timezone.utc).isoformat()
+        scan_id = create_pending_scan(clean_url, started_at)
+        create_audit_log(
+            user_id=current_user["id"],
+            user_email=current_user["email"],
+            action="SCAN_QUEUED",
+            target_url=clean_url,
+            ip_address=request.client.host if request.client else None,
+        )
+        background_tasks.add_task(run_scan_worker, scan_id, cfg, channel_id)
+        response.status_code = 202
+        return ScanResponse(
+            scan_id=scan_id,
+            target_url=clean_url,
+            started_at=started_at,
+            status="queued",
+        )
+
+    loop = asyncio.get_running_loop()
 
     def _cb(module: str, pct: int, message: str):
         event_type = "scan_completed" if module == "done" else "check_started"
@@ -151,6 +192,13 @@ async def trigger_scan(req: ScanRequest):
 
     try:
         save_scan(result)
+        create_audit_log(
+            user_id=current_user["id"],
+            user_email=current_user["email"],
+            action="SCAN_TRIGGERED",
+            target_url=clean_url,
+            ip_address=request.client.host if request.client else None,
+        )
     except Exception as exc:
         logger.exception("Failed to persist scan result")
         raise HTTPException(status_code=500, detail=f"Database error: {exc}")
@@ -163,11 +211,11 @@ async def trigger_scan(req: ScanRequest):
         "progress": 100,
     })
 
-    return _to_scan_response(result)
+    return _to_scan_response(result, "completed")
 
 
 @router.get("/scans", response_model=List[ScanSummary])
-def get_scans():
+def get_scans(current_user: Dict[str, Any] = Depends(get_current_user)):
     """List all saved scans (newest first)."""
     try:
         rows = list_scans()
@@ -204,6 +252,7 @@ def get_scans():
 def compare_scans(
     a: int = Query(..., description="Baseline (Before) scan ID"),
     b: int = Query(..., description="Target (After) scan ID"),
+    current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Compare two scans and return resolved, persistent, and regression findings."""
     res_a = hydrate_scan_result(a)
@@ -252,19 +301,35 @@ def compare_scans(
 
 
 @router.get("/scans/{scan_id}", response_model=ScanResponse)
-def get_scan_detail(scan_id: int):
+def get_scan_detail(
+    scan_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     """Fetch full scan metadata and all findings for a given scan_id."""
     res = hydrate_scan_result(scan_id)
     if res is None:
         raise HTTPException(status_code=404, detail=f"Scan #{scan_id} not found.")
-    return _to_scan_response(res)
+    return _to_scan_response(res, getattr(res, "status", "completed"))
 
 
 @router.delete("/scans/{scan_id}")
-def remove_scan(scan_id: int):
-    """Delete a scan and its associated findings from SQLite."""
+def remove_scan(
+    scan_id: int,
+    request: Request,
+    current_user: Dict[str, Any] = Depends(require_role("Admin")),
+):
+    """Delete a scan and its associated findings (Admin only, audited)."""
     try:
+        meta = get_scan(scan_id)
         deleted = delete_scan(scan_id)
+        if deleted:
+            create_audit_log(
+                user_id=current_user["id"],
+                user_email=current_user["email"],
+                action="SCAN_DELETED",
+                target_url=meta.get("target_url") if meta else f"scan#{scan_id}",
+                ip_address=request.client.host if request.client else None,
+            )
     except Exception as exc:
         logger.exception("Failed to delete scan %s", scan_id)
         raise HTTPException(status_code=500, detail=f"Database error: {exc}")

@@ -56,8 +56,8 @@ export function renderSidebar(container, currentPath = '#/overview') {
   ];
 
   container.innerHTML = `
-    <div class="ws-sidebar-backdrop" id="sidebar-backdrop"></div>
-    <aside class="ws-sidebar" id="sidebar-element">
+    <div class="ws-sidebar-backdrop ${state.isSidebarOpen ? 'open' : ''}" id="sidebar-backdrop"></div>
+    <aside class="ws-sidebar ${state.isSidebarOpen ? 'open' : ''}" id="sidebar-element">
 
       <!-- Full-Height Continuous Vertical Abstract Silk Waves -->
       <div class="sidebar-full-bg-wave">
@@ -98,6 +98,7 @@ export function renderSidebar(container, currentPath = '#/overview') {
 
       <!-- Top Section: Brand & Navigation -->
       <div class="ws-sidebar-top">
+        <button id="sidebar-close-btn" class="ws-sidebar-close-btn" aria-label="Close Navigation" title="Close">✕</button>
         <!-- Top Brand Emblem -->
         <a href="#/overview" class="ws-sidebar-brand">
           <div class="ws-brand-icon">
@@ -168,15 +169,21 @@ export function renderSidebar(container, currentPath = '#/overview') {
     });
   }
 
-  // Mobile backdrop close
+  // Mobile backdrop & close button
   const backdrop = container.querySelector('#sidebar-backdrop');
-  const sidebarEl = container.querySelector('#sidebar-element');
-  if (backdrop && sidebarEl) {
-    backdrop.addEventListener('click', () => {
-      sidebarEl.classList.remove('open');
-      backdrop.classList.remove('open');
+  const closeBtn = container.querySelector('#sidebar-close-btn');
+  const closeDrawer = () => store.setState({ isSidebarOpen: false });
+  if (backdrop) backdrop.addEventListener('click', closeDrawer);
+  if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+
+  // Close drawer on mobile when a nav item is clicked
+  container.querySelectorAll('.ws-nav-item').forEach(link => {
+    link.addEventListener('click', () => {
+      if (store.getState().isSidebarOpen) {
+        store.setState({ isSidebarOpen: false });
+      }
     });
-  }
+  });
 
   // Theme toggle
   const themeBtn = container.querySelector('#sidebar-theme-toggle');

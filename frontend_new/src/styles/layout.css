@@ -623,3 +623,105 @@
   background: rgba(98, 199, 152, 0.2);
   color: #88D8B0;
 }
+
+
+/* ============================================================================
+   Mobile Sidebar Close Button & Drawer Polish (Part M1)
+   ============================================================================ */
+.ws-sidebar-close-btn {
+  display: none;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+@media (max-width: 1024px) {
+  .ws-sidebar {
+    z-index: 800;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .ws-sidebar-close-btn {
+    display: inline-flex;
+  }
+}
+
+
+/* ============================================================================
+   Mobile Header & Touch Targets (Part M2: <768px)
+   ============================================================================ */
+.ws-mobile-page-title {
+  display: none;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+
+.ws-mobile-search-btn {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .ws-header {
+    height: 56px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .ws-main {
+    margin-top: 56px;
+  }
+  .ws-mobile-page-title {
+    display: inline-block;
+  }
+  .ws-mobile-search-btn {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ws-hamburger-btn,
+  .ws-icon-circle-btn,
+  #sidebar-theme-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ws-search-box {
+    display: none;
+  }
+  .ws-search-box.mobile-open {
+    display: block;
+    position: fixed;
+    top: 62px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    z-index: 950;
+  }
+  .ws-gateway-status-pill {
+    max-width: 110px;
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  #header-gateway-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ws-user-name,
+  #open-scan-launcher-btn {
+    display: none;
+  }
+}

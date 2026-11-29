@@ -96,7 +96,7 @@ export function renderFindingsLedger(
   const paginatedRows = filtered.slice(startIdx, startIdx + pageSize);
 
   container.innerHTML = `
-    <div class="card" style="padding: 0; overflow: hidden;">
+    <div class="card desktop-table-wrap" style="padding: 0; overflow: hidden;">
       <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
           <thead>
@@ -168,10 +168,32 @@ export function renderFindingsLedger(
         </div>
       </div>
     </div>
+
+    <!-- Mobile Card View (<768px) -->
+    <div class="mobile-ledger-cards">
+      ${paginatedRows.map((f, i) => {
+        const sev = (f.severity || 'info').toLowerCase();
+        return `
+          <div class="card card-lift ledger-mobile-card" data-index="${startIdx + i}" style="padding: 14px; margin-bottom: 12px; cursor: pointer;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+              <span class="pill pill-${sev}">${f.severity || 'Info'}</span>
+              <strong style="font-size: 13.5px; color: var(--text-primary);">${escapeHtml(f.title)}</strong>
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+              <span>${escapeHtml(f.category || 'General')}</span> · <code>${escapeHtml(truncate(f.endpoint || '/', 36))}</code>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="pill pill-safe" style="font-size: 10px;">${f.confidence || 'Firm'}</span>
+              <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">View Details →</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
   `;
 
-  // Row click & inspect handlers
-  container.querySelectorAll('.ledger-row').forEach(row => {
+  // Row & mobile card click & inspect handlers
+  container.querySelectorAll('.ledger-row, .ledger-mobile-card').forEach(row => {
     row.addEventListener('click', (e) => {
       const idx = parseInt(row.getAttribute('data-index'), 10);
       const selected = filtered[idx];

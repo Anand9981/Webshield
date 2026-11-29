@@ -174,3 +174,21 @@
   --shadow-card: 0 10px 30px -5px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
   --shadow-card-hover: 0 20px 42px -10px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(98, 199, 152, 0.4) inset;
 }
+
+
+/* ============================================================================
+   Part M8: Global Responsive Typography Scale
+   ============================================================================ */
+:root {
+  --text-base: 16px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --text-base: 14px;
+    --text-xl: 20px;
+    --text-2xl: 24px;
+  }
+}

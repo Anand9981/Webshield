@@ -59,8 +59,13 @@ export function initApp() {
 
   let lastUserName = store.getState().user?.name;
 
-  // Subscribe modal & user state
+  // Subscribe modal, sidebar & user state
   store.subscribe((state) => {
+    const sidebarEl = document.getElementById('sidebar-element');
+    const backdropEl = document.getElementById('sidebar-backdrop');
+    if (sidebarEl) sidebarEl.classList.toggle('open', Boolean(state.isSidebarOpen));
+    if (backdropEl) backdropEl.classList.toggle('open', Boolean(state.isSidebarOpen));
+
     if (state.user?.name !== lastUserName) {
       lastUserName = state.user?.name;
       renderHeader(headerContainer, currentTitle);

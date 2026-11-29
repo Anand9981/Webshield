@@ -22,9 +22,10 @@ export function renderHeader(container, pageTitle = 'Overview') {
       <!-- Left: Mobile Toggle & Breadcrumbs -->
       <div class="ws-header-left">
         <button id="header-hamburger" class="ws-hamburger-btn" aria-label="Toggle Navigation">☰</button>
+        <span class="ws-mobile-page-title">${escapeHtml(pageTitle)}</span>
         
         <!-- Luxury Pill Search Bar with Shortcut -->
-        <div class="ws-search-box">
+        <div class="ws-search-box" id="header-search-box">
           <svg class="ws-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <input
             type="text"
@@ -40,6 +41,9 @@ export function renderHeader(container, pageTitle = 'Overview') {
 
       <!-- Right: Gateway Status, Notifications, User Avatar & New Scan -->
       <div class="ws-header-actions">
+        <button class="ws-icon-circle-btn ws-mobile-search-btn" id="mobile-search-toggle" title="Search" aria-label="Search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </button>
         <!-- Live Gateway Status Pill with Pulsating Radar Dot -->
         <div class="ws-gateway-status-pill" id="header-gateway-status" title="FastAPI Gateway Status">
           <span class="ws-ping-dot" id="header-ping-dot"></span>
@@ -71,10 +75,25 @@ export function renderHeader(container, pageTitle = 'Overview') {
   const hamburger = container.querySelector('#header-hamburger');
   if (hamburger) {
     hamburger.addEventListener('click', () => {
-      const sidebar = document.querySelector('.ws-sidebar');
-      const backdrop = document.querySelector('.ws-sidebar-backdrop');
-      if (sidebar) sidebar.classList.toggle('open');
-      if (backdrop) backdrop.classList.toggle('open');
+      store.setState({ isSidebarOpen: !store.getState().isSidebarOpen });
+    });
+  }
+
+  // Mobile search toggle
+  const mobileSearchBtn = container.querySelector('#mobile-search-toggle');
+  const searchBox = container.querySelector('#header-search-box');
+  if (mobileSearchBtn && searchBox) {
+    mobileSearchBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      searchBox.classList.toggle('mobile-open');
+      if (searchBox.classList.contains('mobile-open')) {
+        searchBox.querySelector('#global-search-input')?.focus();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!searchBox.contains(e.target) && !mobileSearchBtn.contains(e.target)) {
+        searchBox.classList.remove('mobile-open');
+      }
     });
   }
 

@@ -138,14 +138,14 @@ export function renderHistoryTable(
                   </td>
                   <td style="padding: 10px 12px; color: var(--text-muted);">${lowInfo}</td>
                   <td style="padding: 10px 12px; text-align: right; white-space: nowrap;">
-                    <button class="btn btn-ghost history-action-btn" data-action="load" data-id="${s.scan_id}" style="padding: 3px 8px; font-size: 11px;">
-                      Load
+                    <button class="btn btn-ghost history-action-btn" data-action="load" data-id="${s.scan_id}" style="padding: 4px 8px; font-size: 11px;" title="Load">
+                      <span>📂</span><span class="hist-action-label"> Load</span>
                     </button>
-                    <button class="btn btn-ghost history-action-btn" data-action="ledger" data-id="${s.scan_id}" style="padding: 3px 8px; font-size: 11px;">
-                      Ledger
+                    <button class="btn btn-ghost history-action-btn" data-action="ledger" data-id="${s.scan_id}" style="padding: 4px 8px; font-size: 11px;" title="Ledger">
+                      <span>📋</span><span class="hist-action-label"> Ledger</span>
                     </button>
-                    <button class="btn btn-ghost history-action-btn" data-action="delete" data-id="${s.scan_id}" style="padding: 3px 8px; font-size: 11px; color: var(--sev-critical);">
-                      Delete
+                    <button class="btn btn-ghost history-action-btn" data-action="delete" data-id="${s.scan_id}" style="padding: 4px 8px; font-size: 11px; color: var(--sev-critical);" title="Delete">
+                      <span>🗑️</span><span class="hist-action-label"> Delete</span>
                     </button>
                   </td>
                 </tr>
@@ -156,11 +156,11 @@ export function renderHistoryTable(
       </div>
 
       <!-- Pagination -->
-      <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border-soft); background: var(--bg-subtle);">
+      <div class="hist-pagination" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border-soft); background: var(--bg-subtle); gap: 10px; flex-wrap: wrap;">
         <span style="font-size: 12px; color: var(--text-muted);">
           Page ${currentPage} of ${totalPages} (${scans.length} runs)
         </span>
-        <div style="display: flex; gap: 6px;">
+        <div class="hist-pagination-btns" style="display: flex; gap: 6px;">
           <button id="hist-prev-page" class="btn btn-ghost" style="padding: 2px 8px; font-size: 11px;" ${currentPage <= 1 ? 'disabled' : ''}>
             Prev
           </button>

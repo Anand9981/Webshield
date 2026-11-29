@@ -20,6 +20,7 @@ const initialState = {
   fontSize: storage.getItem('ws_font_size') || 'medium',
   user: savedUser,
   loginModalOpen: false,
+  isSidebarOpen: false,
   apiUrl: storage.getItem('ws_api_url') || 'http://127.0.0.1:8000',
   activeScan: null,
   scanProgress: null,

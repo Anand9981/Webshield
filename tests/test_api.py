@@ -30,10 +30,10 @@ def _reset_rate_limiter():
 
 
 def _auth_headers():
-    res = client.post(
-        "/api/auth/login",
-        json={"name": "Test Admin", "email": "test_admin@webshield.local", "password": "TestPassword123!"},
-    )
+    creds = {"name": "Test Admin", "email": "test_admin@webshield.local", "password": "TestPassword123!"}
+    res = client.post("/api/auth/login", json=creds)
+    if res.status_code == 401:
+        res = client.post("/api/auth/register", json={**creds, "role": "Admin"})
     token = res.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 

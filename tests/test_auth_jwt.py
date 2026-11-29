@@ -76,3 +76,40 @@ def test_register_login_refresh_and_rbac(vuln_server):
     assert logs_res.status_code == 200
     logs = logs_res.json()
     assert any(l["action"] in ("SCAN_QUEUED", "SCAN_TRIGGERED") and l["user_email"] == admin_email for l in logs)
+
+
+def test_forgot_and_reset_password_with_otp():
+    email = f"reset_{uuid.uuid4().hex[:8]}@webshield.local"
+    client.post("/api/auth/register", json={
+        "name": "Reset User",
+        "email": email,
+        "password": "OldPassword123!",
+        "role": "Admin",
+    })
+
+    # Request OTP
+    fp = client.post("/api/auth/forgot-password", json={"email": email})
+    assert fp.status_code == 200
+    otp = fp.json()["dev_otp"]
+    assert len(otp) == 6
+
+    # Wrong OTP fails
+    bad = client.post("/api/auth/reset-password", json={
+        "email": email,
+        "otp": "000000",
+        "new_password": "NewPassword123!",
+    })
+    assert bad.status_code == 400
+
+    # Valid OTP resets password
+    ok = client.post("/api/auth/reset-password", json={
+        "email": email,
+        "otp": otp,
+        "new_password": "NewPassword123!",
+    })
+    assert ok.status_code == 200
+
+    # Login with new password succeeds (no OTP required on login)
+    login = client.post("/api/auth/login", json={"email": email, "password": "NewPassword123!"})
+    assert login.status_code == 200
+    assert "access_token" in login.json()

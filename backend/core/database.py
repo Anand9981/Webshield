@@ -8,6 +8,7 @@ from typing import List, Optional, Dict
 
 from sqlalchemy import (
     create_engine,
+    Boolean,
     Column,
     Integer,
     Float,
@@ -156,6 +157,17 @@ class AuditLogRecord(Base):
             "timestamp": self.timestamp.isoformat() if self.timestamp else None,
             "ip_address": self.ip_address,
         }
+
+
+class PasswordResetOTPRecord(Base):
+    __tablename__ = "password_reset_otps"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    email = Column(String(255), nullable=False, index=True)
+    otp_code = Column(String(16), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 def _create_db_engine():
@@ -429,6 +441,50 @@ def list_audit_logs(limit: int = 100) -> List[Dict]:
             .all()
         )
         return [r.to_dict() for r in rows]
+
+
+def create_password_reset_otp(email: str, otp_code: str, expires_at: datetime) -> None:
+    """Store a 6-digit password reset OTP."""
+    with SessionLocal() as session:
+        session.add(PasswordResetOTPRecord(email=email, otp_code=otp_code, expires_at=expires_at))
+        session.commit()
+
+
+def verify_and_consume_otp(email: str, otp_code: str) -> bool:
+    """Verify an unused, unexpired OTP for email and mark it used."""
+    with SessionLocal() as session:
+        row = (
+            session.query(PasswordResetOTPRecord)
+            .filter(
+                PasswordResetOTPRecord.email == email,
+                PasswordResetOTPRecord.otp_code == otp_code,
+                PasswordResetOTPRecord.used == False,  # noqa: E712
+            )
+            .order_by(PasswordResetOTPRecord.id.desc())
+            .first()
+        )
+        if not row:
+            return False
+        exp = row.expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        if exp < datetime.now(timezone.utc):
+            return False
+        row.used = True
+        session.commit()
+        return True
+
+
+def update_user_password(email: str, password_hash: str, salt: str) -> bool:
+    """Update user's password hash and salt."""
+    with SessionLocal() as session:
+        row = session.query(UserRecord).filter(UserRecord.email == email).first()
+        if not row:
+            return False
+        row.password_hash = password_hash
+        row.salt = salt
+        session.commit()
+        return True
 
 
 # Auto-init on import

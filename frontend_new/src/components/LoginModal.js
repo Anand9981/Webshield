@@ -62,9 +62,32 @@ export function renderLoginModal(container, onClose = null) {
             <div class="ws-login-field">
               <input type="password" id="login-pass-input" class="input" placeholder="Password" required />
             </div>
+            <div style="text-align: right; margin-bottom: 10px;">
+              <a href="javascript:void(0)" id="open-forgot-link" style="font-size: 12px; color: var(--mint-500); font-weight: 600; text-decoration: none;">Forgot Password?</a>
+            </div>
             <button type="submit" class="btn btn-primary ws-login-submit">
               SIGN IN
             </button>
+          </form>
+
+          <form id="ws-forgot-form" onsubmit="return false;" style="display: none;">
+            <div class="ws-login-field">
+              <input type="email" id="forgot-email-input" class="input" placeholder="Registered Email Id" value="${escapeHtml(currentUser.email || '')}" required />
+            </div>
+            <div id="forgot-otp-section" style="display: none;">
+              <div class="ws-login-field">
+                <input type="text" id="forgot-otp-input" class="input" placeholder="6-digit OTP" maxlength="6" />
+              </div>
+              <div class="ws-login-field">
+                <input type="password" id="forgot-newpass-input" class="input" placeholder="New Password" />
+              </div>
+            </div>
+            <button type="submit" id="forgot-submit-btn" class="btn btn-primary ws-login-submit">
+              SEND OTP
+            </button>
+            <div style="text-align: center; margin-top: 12px;">
+              <a href="javascript:void(0)" id="back-to-login-link" style="font-size: 12px; color: var(--text-muted); font-weight: 600; text-decoration: none;">← Back to Sign In</a>
+            </div>
           </form>
         </div>
       </div>
@@ -74,6 +97,68 @@ export function renderLoginModal(container, onClose = null) {
   const overlay = container.querySelector('#login-modal-overlay');
   const closeBtn = container.querySelector('#login-close-btn');
   const form = container.querySelector('#ws-login-form');
+  const forgotForm = container.querySelector('#ws-forgot-form');
+  const openForgotLink = container.querySelector('#open-forgot-link');
+  const backToLoginLink = container.querySelector('#back-to-login-link');
+  const otpSection = container.querySelector('#forgot-otp-section');
+  const forgotBtn = container.querySelector('#forgot-submit-btn');
+  let otpSent = false;
+
+  if (openForgotLink && forgotForm) {
+    openForgotLink.addEventListener('click', () => {
+      form.style.display = 'none';
+      forgotForm.style.display = 'block';
+    });
+  }
+  if (backToLoginLink && forgotForm) {
+    backToLoginLink.addEventListener('click', () => {
+      forgotForm.style.display = 'none';
+      form.style.display = 'block';
+      otpSent = false;
+      otpSection.style.display = 'none';
+      forgotBtn.textContent = 'SEND OTP';
+    });
+  }
+
+  if (forgotForm) {
+    forgotForm.addEventListener('submit', async () => {
+      const email = container.querySelector('#forgot-email-input').value.trim();
+      if (!email) { toast.warning('Enter your registered email'); return; }
+
+      if (!otpSent) {
+        forgotBtn.disabled = true;
+        forgotBtn.textContent = 'SENDING OTP...';
+        try {
+          const res = await api.forgotPassword(email);
+          otpSent = true;
+          otpSection.style.display = 'block';
+          forgotBtn.textContent = 'RESET PASSWORD';
+          toast.success(res.dev_otp ? `OTP sent! (Dev OTP: ${res.dev_otp})` : 'OTP sent to your email!');
+        } catch (err) {
+          toast.error(err.message || 'Failed to send OTP');
+          forgotBtn.textContent = 'SEND OTP';
+        } finally {
+          forgotBtn.disabled = false;
+        }
+      } else {
+        const otp = container.querySelector('#forgot-otp-input').value.trim();
+        const newPassword = container.querySelector('#forgot-newpass-input').value;
+        if (!otp || !newPassword) { toast.warning('Enter OTP and new password'); return; }
+        forgotBtn.disabled = true;
+        forgotBtn.textContent = 'RESETTING...';
+        try {
+          await api.resetPassword({ email, otp, new_password: newPassword });
+          toast.success('Password reset! Please sign in with your new password.');
+          backToLoginLink.click();
+        } catch (err) {
+          toast.error(err.message || 'Password reset failed');
+          forgotBtn.textContent = 'RESET PASSWORD';
+        } finally {
+          forgotBtn.disabled = false;
+        }
+      }
+    });
+  }
 
   function close() {
     store.setState({ loginModalOpen: false });

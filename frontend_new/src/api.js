@@ -118,6 +118,14 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(payload),
   }),
+  forgotPassword: (email) => request('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  }),
+  resetPassword: (payload) => request('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
   auditLogs: () => request('/api/auth/audit-logs'),
 
   // AI Remediation

@@ -124,6 +124,20 @@ def parse_params(param_str: str) -> Dict[str, str]:
     return result
 
 
+def is_target_allowed(target_url: str) -> bool:
+    """Return False if WEBSHIELD_CLOUD_MODE=1 and target resolves to loopback/private/metadata IP."""
+    url = target_url.strip()
+    if not url.startswith(("http://", "https://")):
+        url = "http://" + url
+    if not is_cloud_environment():
+        return True
+    try:
+        enforce_ssrf_protection(url)
+        return True
+    except ValidationError:
+        return False
+
+
 def enforce_safety(url: str, allow_remote: bool = False) -> None:
     """Enforce SSRF protection and refuse non-localhost unless explicitly allowed."""
     enforce_ssrf_protection(url)

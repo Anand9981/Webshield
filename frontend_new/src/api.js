@@ -100,6 +100,35 @@ export const api = {
 
   // Export
   exportScan: (id, fmt = 'json') => `${getBaseUrl()}/api/scans/${id}/export/${fmt}`,
+  headExport: async (id, fmt = 'json') => {
+    const token = getAccessToken();
+    return fetch(`${getBaseUrl()}/api/scans/${id}/export/${fmt}`, {
+      method: 'HEAD',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  downloadExport: async (id, fmt = 'json', filename = null) => {
+    const token = getAccessToken();
+    let res = await fetch(`${getBaseUrl()}/api/scans/${id}/export/${fmt}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (res.status === 401 && await tryRefreshToken()) {
+      const nextToken = getAccessToken();
+      res = await fetch(`${getBaseUrl()}/api/scans/${id}/export/${fmt}`, {
+        headers: nextToken ? { Authorization: `Bearer ${nextToken}` } : {},
+      });
+    }
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || `webshield-scan-${id}.${fmt}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 
   // Recon
   fingerprint: (targetUrl) => request(`/api/fingerprint?url=${encodeURIComponent(targetUrl)}`),

@@ -27,7 +27,7 @@ def test_export_pdf_returns_valid_pdf_bytes(vuln_server):
     )
     scan_id = scan_res.json()["scan_id"]
 
-    res = client.get(f"/api/scans/{scan_id}/export/pdf")
+    res = client.get(f"/api/scans/{scan_id}/export/pdf", headers=headers)
     assert res.status_code == 200
     assert "application/pdf" in res.headers.get("content-type", "")
     assert res.content.startswith(b"%PDF-")

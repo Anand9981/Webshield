@@ -1,6 +1,7 @@
 /**
  * WebShield — Export Station Component
  */
+import { api } from '../api.js';
 import { formatBytes } from '../utils/format.js';
 import { toast } from './Toast.js';
 
@@ -121,7 +122,7 @@ export function renderExportStation(container, activeScan = null) {
   // Fetch HEAD sizes in background
   ['json', 'html', 'csv', 'pdf'].forEach(fmt => {
     const badge = container.querySelector(`#size-${fmt}`);
-    fetch(`/api/scans/${scanId}/export/${fmt}`, { method: 'HEAD' })
+    api.headExport(scanId, fmt)
       .then(res => {
         if (badge) {
           badge.classList.remove('skeleton');
@@ -139,16 +140,14 @@ export function renderExportStation(container, activeScan = null) {
 
   // Wire download buttons
   container.querySelectorAll('.download-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', async (e) => {
       const fmt = e.currentTarget.getAttribute('data-fmt');
-      const url = `/api/scans/${scanId}/export/${fmt}`;
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `webshield-scan-${scanId}.${fmt}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      toast.success(`Exporting ${fmt.toUpperCase()} report...`);
+      try {
+        await api.downloadExport(scanId, fmt, `webshield-scan-${scanId}.${fmt}`);
+        toast.success(`Exporting ${fmt.toUpperCase()} report...`);
+      } catch (err) {
+        toast.error(err.message || `Failed to export ${fmt.toUpperCase()}`);
+      }
     });
   });
 }

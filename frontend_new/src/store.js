@@ -15,13 +15,17 @@ const savedUser = (() => {
   }
 })();
 
+const defaultApiUrl = (typeof window !== 'undefined' && window.location?.origin)
+  ? window.location.origin
+  : 'http://127.0.0.1:8000';
+
 const initialState = {
   theme: storage.getItem('ws_theme') || 'light',
   fontSize: storage.getItem('ws_font_size') || 'medium',
   user: savedUser,
   loginModalOpen: !savedUser,
   isSidebarOpen: false,
-  apiUrl: storage.getItem('ws_api_url') || 'http://127.0.0.1:8000',
+  apiUrl: storage.getItem('ws_api_url') || defaultApiUrl,
   activeScan: null,
   scanProgress: null,
   scans: [],

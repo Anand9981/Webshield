@@ -10,6 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from backend.core.database import (
+    count_users,
     get_user_by_email,
     get_user_by_id,
     create_user,
@@ -22,6 +23,7 @@ from backend.core.database import (
     create_password_reset_otp,
     verify_and_consume_otp,
 )
+from backend.core.validator import is_cloud_environment
 from backend.core.security import (
     hash_password,
     verify_password,
@@ -79,7 +81,11 @@ def register_user(req: RegisterRequest, request: Request, background_tasks: Back
     email = req.email.strip().lower()
     password = req.password
     role = req.role.strip().title()
-    if role not in ("Admin", "Viewer"):
+    if count_users() == 0:
+        role = "Admin"
+    elif is_cloud_environment():
+        role = "Viewer"
+    elif role not in ("Admin", "Viewer"):
         role = "Viewer"
 
     if not email or not password:
@@ -197,7 +203,7 @@ def forgot_password(req: ForgotPasswordRequest):
 
     emailed = send_otp_email(email, otp_code)
     resp = {"message": "OTP generated for password reset.", "emailed": emailed}
-    if not emailed:
+    if not emailed and not is_cloud_environment():
         resp["dev_otp"] = otp_code
     return resp
 

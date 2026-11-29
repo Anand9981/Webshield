@@ -1,6 +1,7 @@
 /**
  * WebShield — Audit History Table Component & Reports Repository
  */
+import { api } from '../api.js';
 import { formatDuration, escapeHtml } from '../utils/format.js';
 
 export function renderHistoryTable(
@@ -185,24 +186,32 @@ export function renderHistoryTable(
         </div>
 
         <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-          <a href="/api/scans/${selectedScan.scan_id}/export/pdf" download="webshield-${selectedScan.scan_id}.pdf" class="btn btn-secondary" style="font-size: 12px;">
+          <button type="button" data-fmt="pdf" class="btn btn-secondary hist-export-btn" style="font-size: 12px;">
             📕 Download PDF Executive Report
-          </a>
-          <a href="/api/scans/${selectedScan.scan_id}/export/html" download="webshield-${selectedScan.scan_id}.html" class="btn btn-secondary" style="font-size: 12px;">
+          </button>
+          <button type="button" data-fmt="html" class="btn btn-secondary hist-export-btn" style="font-size: 12px;">
             📄 Download HTML Report
-          </a>
-          <a href="/api/scans/${selectedScan.scan_id}/export/json" download="webshield-${selectedScan.scan_id}.json" class="btn btn-secondary" style="font-size: 12px;">
+          </button>
+          <button type="button" data-fmt="json" class="btn btn-secondary hist-export-btn" style="font-size: 12px;">
             ⚙️ Download JSON Export
-          </a>
-          <a href="/api/scans/${selectedScan.scan_id}/export/csv" download="webshield-${selectedScan.scan_id}.csv" class="btn btn-secondary" style="font-size: 12px;">
+          </button>
+          <button type="button" data-fmt="csv" class="btn btn-secondary hist-export-btn" style="font-size: 12px;">
             📊 Download CSV Spreadsheet
-          </a>
+          </button>
         </div>
       </div>
     ` : ''}
   `;
 
   // Row selection
+  container.querySelectorAll('.hist-export-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (!selectedScan) return;
+      const fmt = btn.getAttribute('data-fmt');
+      await api.downloadExport(selectedScan.scan_id, fmt, `webshield-${selectedScan.scan_id}.${fmt}`);
+    });
+  });
+
   container.querySelectorAll('.history-scan-row').forEach(row => {
     row.addEventListener('click', (e) => {
       if (e.target.closest('.history-action-btn') || e.target.closest('.hist-row-checkbox')) return;

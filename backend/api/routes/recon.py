@@ -2,8 +2,10 @@
 WebShield API — Reconnaissance & Attack Surface Mapping Routes
 Provides tech stack fingerprinting and full surface mapping endpoints.
 """
-from fastapi import APIRouter, HTTPException, Query
+from typing import Any, Dict
+from fastapi import APIRouter, Depends, HTTPException, Query
 from backend.core.validator import validate_url, enforce_safety, is_target_allowed, ValidationError
+from backend.core.security import get_current_user
 from backend.core.http_client import HttpClient
 from backend.core.fingerprint import detect_tech_stack
 from backend.core.surface_mapper import build_surface_map
@@ -13,7 +15,10 @@ router = APIRouter(prefix="/api", tags=["Recon"])
 
 
 @router.get("/fingerprint")
-def get_fingerprint(url: str = Query(..., description="Target URL to fingerprint")):
+def get_fingerprint(
+    url: str = Query(..., description="Target URL to fingerprint"),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     """
     Passively fingerprints the web server, framework, language, database hints, and CDN/WAF.
     """
@@ -39,7 +44,10 @@ def get_fingerprint(url: str = Query(..., description="Target URL to fingerprint
 
 
 @router.get("/surface")
-def get_surface_map(url: str = Query(..., description="Target URL to map attack surface")):
+def get_surface_map(
+    url: str = Query(..., description="Target URL to map attack surface"),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     """
     Constructs an interactive attack surface map combining discovered routes, forms, and JS endpoints.
     """

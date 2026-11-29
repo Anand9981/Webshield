@@ -10,3 +10,5 @@ services:
         value: /app/data
       - key: WEBSHIELD_DB_PATH
         value: /app/data/webshield.db
+      - key: WEBSHIELD_CLOUD_MODE
+        value: "1"

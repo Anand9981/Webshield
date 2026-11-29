@@ -90,10 +90,11 @@ def test_api_scan_detail(vuln_server):
 
 def test_api_export_json(vuln_server):
     """Verify GET /api/scans/{id}/export/json generates valid JSON export."""
-    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=_auth_headers())
+    headers = _auth_headers()
+    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=headers)
     scan_id = scan_res.json()["scan_id"]
 
-    res = client.get(f"/api/scans/{scan_id}/export/json")
+    res = client.get(f"/api/scans/{scan_id}/export/json", headers=headers)
     assert res.status_code == 200
     data = json.loads(res.text)
     assert "findings" in data or "target_url" in data
@@ -101,20 +102,22 @@ def test_api_export_json(vuln_server):
 
 def test_api_export_html(vuln_server):
     """Verify GET /api/scans/{id}/export/html generates valid HTML content."""
-    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=_auth_headers())
+    headers = _auth_headers()
+    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=headers)
     scan_id = scan_res.json()["scan_id"]
 
-    res = client.get(f"/api/scans/{scan_id}/export/html")
+    res = client.get(f"/api/scans/{scan_id}/export/html", headers=headers)
     assert res.status_code == 200
     assert "<!DOCTYPE html>" in res.text or "<html" in res.text
 
 
 def test_api_export_csv(vuln_server):
     """Verify GET /api/scans/{id}/export/csv generates valid CSV lines."""
-    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=_auth_headers())
+    headers = _auth_headers()
+    scan_res = client.post("/api/scan", json={"url": vuln_server, "crawl": False, "async_mode": False, "checks_enabled": ["Headers"]}, headers=headers)
     scan_id = scan_res.json()["scan_id"]
 
-    res = client.get(f"/api/scans/{scan_id}/export/csv")
+    res = client.get(f"/api/scans/{scan_id}/export/csv", headers=headers)
     assert res.status_code == 200
     text_lower = res.text.lower()
     assert "severity" in text_lower or "finding_id" in text_lower or "category" in text_lower
@@ -138,7 +141,7 @@ def test_api_compare(vuln_server):
 
 def test_api_fingerprint(vuln_server):
     """Verify GET /api/fingerprint extracts server and framework tech stack."""
-    res = client.get(f"/api/fingerprint?url={vuln_server}")
+    res = client.get(f"/api/fingerprint?url={vuln_server}", headers=_auth_headers())
     assert res.status_code == 200
     data = res.json()
     assert "fingerprint" in data
@@ -149,7 +152,7 @@ def test_api_fingerprint(vuln_server):
 
 def test_api_surface(vuln_server):
     """Verify GET /api/surface returns attack surface routes and forms."""
-    res = client.get(f"/api/surface?url={vuln_server}")
+    res = client.get(f"/api/surface?url={vuln_server}", headers=_auth_headers())
     assert res.status_code == 200
     data = res.json()
     assert "routes" in data

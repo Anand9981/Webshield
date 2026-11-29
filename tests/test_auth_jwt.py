@@ -113,3 +113,29 @@ def test_forgot_and_reset_password_with_otp():
     login = client.post("/api/auth/login", json={"email": email, "password": "NewPassword123!"})
     assert login.status_code == 200
     assert "access_token" in login.json()
+
+
+def test_cloud_mode_prevents_admin_escalation_and_dev_otp(monkeypatch):
+    monkeypatch.setenv("WEBSHIELD_CLOUD_MODE", "1")
+    suffix = uuid.uuid4().hex[:8]
+    # Ensure at least one user exists first, then register a new user requesting Admin
+    first_email = f"first_{suffix}@webshield.local"
+    client.post("/api/auth/register", json={
+        "name": "First",
+        "email": first_email,
+        "password": "Password123!",
+        "role": "Admin",
+    })
+    second_email = f"second_{suffix}@webshield.local"
+    res = client.post("/api/auth/register", json={
+        "name": "Second",
+        "email": second_email,
+        "password": "Password123!",
+        "role": "Admin",
+    })
+    assert res.status_code == 200
+    assert res.json()["role"] == "Viewer"
+
+    forgot = client.post("/api/auth/forgot-password", json={"email": second_email})
+    assert forgot.status_code == 200
+    assert "dev_otp" not in forgot.json()

@@ -3,10 +3,12 @@ WebShield API — Report Export Routes (JSON, HTML, CSV)
 """
 import os
 import logging
-from fastapi import APIRouter, HTTPException
+from typing import Any, Dict
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 from backend.api.routes.scan import hydrate_scan_result
+from backend.core.security import get_current_user
 from backend.reporting.json_reporter import save_json
 from backend.reporting.html_reporter import save_html
 from backend.reporting.csv_reporter import save_csv
@@ -29,24 +31,24 @@ def _export_or_404(scan_id: int, exporter, media_type: str) -> FileResponse:
 
 
 @router.get("/scans/{scan_id}/export/json")
-def export_json(scan_id: int):
+def export_json(scan_id: int, current_user: Dict[str, Any] = Depends(get_current_user)):
     """Generate and download a JSON report for a scan."""
     return _export_or_404(scan_id, save_json, "application/json")
 
 
 @router.get("/scans/{scan_id}/export/html")
-def export_html(scan_id: int):
+def export_html(scan_id: int, current_user: Dict[str, Any] = Depends(get_current_user)):
     """Generate and download a standalone HTML report for a scan."""
     return _export_or_404(scan_id, save_html, "text/html")
 
 
 @router.get("/scans/{scan_id}/export/csv")
-def export_csv(scan_id: int):
+def export_csv(scan_id: int, current_user: Dict[str, Any] = Depends(get_current_user)):
     """Generate and download a CSV report for a scan."""
     return _export_or_404(scan_id, save_csv, "text/csv")
 
 
 @router.get("/scans/{scan_id}/export/pdf")
-def export_pdf(scan_id: int):
+def export_pdf(scan_id: int, current_user: Dict[str, Any] = Depends(get_current_user)):
     """Generate and download an executive PDF report for a scan."""
     return _export_or_404(scan_id, save_pdf, "application/pdf")

@@ -361,6 +361,12 @@ def get_user_by_id(user_id: int) -> Optional[Dict]:
         return row.to_dict() if row else None
 
 
+def count_users() -> int:
+    """Return total number of registered operator accounts."""
+    with SessionLocal() as session:
+        return session.query(UserRecord).count()
+
+
 def create_user(name: str, email: str, password_hash: str, salt: str, role: str = "Admin") -> Dict:
     """Create a new operator account."""
     with SessionLocal() as session:

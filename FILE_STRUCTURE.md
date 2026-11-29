@@ -1,6 +1,6 @@
-# 🛡️ WebShield — Project File Structure (v3.0 Architecture)
+# 🛡️ WebShield Enterprise v3.0 — Project File Structure
 
-Authoritative architectural reference and file map for **WebShield Security Audit & Vulnerability Assessment Platform** (`D:\Coading\WebShield`).
+Authoritative architectural reference and live file map for **WebShield Security Audit & Vulnerability Assessment Platform** (`D:\Coading\WebShield`).
 
 ---
 
@@ -8,32 +8,35 @@ Authoritative architectural reference and file map for **WebShield Security Audi
 
 ```text
 WebShield/
-├── run.py                          # Unified launcher (ui, api, ui-build, scan, demo, test)
-├── requirements.txt                # Python dependencies (FastAPI, Uvicorn, Pydantic, PyYAML, WebSockets, Httpx, Pytest)
-├── README.md                       # Comprehensive quickstart, API documentation & 5-min demo guide
-├── PRD.md                          # Initial Product Requirements Document (v2.0)
-├── PRD_v3.md                       # Upgrade Product Requirements Document (v3.0)
-├── FILE_STRUCTURE.md               # This architectural reference map
-├── .gitignore                      # Git exclusion rules
-├── .dockerignore                   # Docker exclusion rules
-├── Dockerfile.backend              # Container definition for FastAPI Gateway
-├── Dockerfile.frontend             # Multi-stage container for Vite production SPA & Nginx
-├── Dockerfile.target               # Container definition for educational Flask target
-├── docker-compose.yml              # Multi-container orchestration (target, backend, frontend)
+├── run.py                          # Unified developer launcher (api, ui, ui-build, scan, demo, test)
+├── requirements.txt                # Pinned Python dependencies (FastAPI, SQLAlchemy, psycopg, PyJWT, SlowAPI, Sentry, fpdf2)
+├── PRD.md                          # Updated WebShield Enterprise v3.0 Product Requirements Document
+├── FILE_STRUCTURE.md               # This file map
+├── README.md                       # Quickstart, CLI usage, API reference & deployment guide
+├── .env.example                    # Environment template (DATABASE_URL, JWT_SECRET, GEMINI_API_KEY, SENTRY_DSN, ALLOWED_*, SMTP_*)
+├── .gitignore                      # Excludes .env, node_modules, dist, DB files, backups
+├── .dockerignore                   # Docker build exclusions
+├── Dockerfile                      # Multi-stage single-container build (Node 20 frontend + Python 3.12 FastAPI)
+├── Dockerfile.backend              # Standalone backend container
+├── Dockerfile.frontend             # Standalone frontend container
+├── Dockerfile.target               # Containerized educational vulnerable Flask target
+├── docker-compose.yml              # Local multi-container setup
+├── render.yaml                     # Render blueprint (Docker service + health check + WEBSHIELD_CLOUD_MODE=1)
+├── railway.toml                    # Railway deployment config
 │
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml                  # Full automated CI pipeline (65 backend tests + Vitest + build)
-│       └── security-scan.yml       # Sample DevSecOps CI/CD gate using --fail-on
+│       ├── ci.yml                  # Backend Pytest & CLI --fail-on gate + Frontend Vitest/build
+│       ├── deploy.yml              # Production CI/CD pipeline & optional Render/Railway deploy hook
+│       └── security-scan.yml       # Scheduled/PR DevSecOps security scan workflow
 │
-├── backend/                        # Scan engine, 8 analyzers, FastAPI gateway, API routes & demo app
-├── frontend_new/                   # Vite single-page application (Tokens, components, pages, state store, Vitest)
-├── backup_theme/                   # Archived Streamlit theme tokens (legacy Streamlit frontend/ removed)
-├── rules/                          # Declarative YAML custom security check definitions
+├── backend/                        # FastAPI gateway, 15 analyzers, worker, DB ORM, mailer & reporters
+├── frontend_new/                   # Vite + Vanilla ES Modules responsive SPA + Vitest unit tests
+├── rules/                          # Declarative YAML custom security checks
 │   └── example_django_debug.yaml
-├── tests/                          # Automated Pytest suite (65/65 passing tests)
-├── data/                           # SQLite persistent database (webshield.db)
-└── reports/                        # Exported audit reports (JSON, HTML, CSV)
+├── tests/                          # Automated Pytest integration & unit suite (80 tests)
+├── data/                           # Local SQLite database directory (webshield.db)
+└── reports/                        # Exported audit artifacts (PDF, HTML, JSON, CSV)
 ```
 
 ---
@@ -42,155 +45,168 @@ WebShield/
 
 ```text
 backend/
-├── __init__.py                     # Backend package marker
-├── scanner.py                      # Standalone CLI entry point (--url, --crawl, --fail-on, --openapi, exports)
-├── vulnerable_test_app.py          # Educational Flask target app (vulnerable & --secure modes)
+├── __init__.py
+├── scanner.py                      # Standalone CLI scanner (--url, --crawl, --fail-on, exports)
+├── vulnerable_test_app.py          # Dual-mode (vulnerable & --secure) Flask test target
+├── worker.py                       # Async background scan worker with WebSocket live progress broadcast
 │
-├── api/                            # FastAPI Gateway & REST/WebSocket Endpoints
+├── assets/
+│   └── welcome_banner.png          # Branded Deep Forest & Mint banner embedded in Welcome emails
+│
+├── api/                            # FastAPI REST & WebSocket Gateway
 │   ├── __init__.py
-│   ├── main.py                     # FastAPI application factory, CORS, static SPA mount & lifespan
-│   ├── schemas.py                  # Pydantic v2 schemas: ScanRequest, ScanResponse, DiffResponse, FindingSchema
-│   ├── deps.py                     # FastAPI dependencies (database connections, client sessions)
-│   ├── ws.py                       # WebSocket connection manager & broadcast_progress broadcaster
+│   ├── main.py                     # FastAPI app factory, CORS, Sentry SDK, SlowAPI rate limiter, SPA static mount
+│   ├── deps.py                     # Shared FastAPI dependencies
+│   ├── schemas.py                  # Pydantic v2 schemas (ScanRequest, ScanResponse, DiffResponse, FindingSchema)
+│   ├── ws.py                       # WebSocket live progress manager (/ws/scan/{scan_id})
 │   └── routes/
 │       ├── __init__.py
-│       ├── scan.py                 # POST /api/scan, GET /api/scans, GET /api/scans/{id}, compare, export
-│       ├── recon.py                # GET /api/fingerprint, GET /api/surface
-│       └── rules.py                # GET /api/rules, POST /api/rules/reload
+│       ├── auth.py                 # /api/auth/{register,login,refresh,forgot-password,reset-password,me,audit-logs}
+│       ├── scan.py                 # /api/scan (async 202 / sync), /api/scans, /api/scans/{id}, /compare
+│       ├── recon.py                # JWT-protected /api/fingerprint & /api/surface (enforces ALLOWED_TARGETS)
+│       ├── export.py               # JWT-protected /api/scans/{id}/export/{json,html,csv,pdf}
+│       ├── ai.py                   # JWT-protected /api/ai/fix (Google Gemini remediation + offline fallback)
+│       └── rules.py                # /api/rules & /api/rules/reload (YAML rule inspection)
 │
-├── config/                         # Centralized configurations & security payload catalogs
+├── config/
 │   ├── __init__.py
-│   ├── settings.py                 # Paths, timeouts, delays, severity weights & 8 check categories
-│   └── payloads.py                 # Payloads: XSS canaries, SQLi probes, InfoDisclosure, CSRF, Redirects, CORS
+│   ├── settings.py                 # Auto .env loader (skipped in pytest), DB URL resolver, scanner constants
+│   └── payloads.py                 # Non-destructive XSS, SQLi, LFI, SSRF, and path probes
 │
-├── core/                           # Core orchestration, crawling, scoring, persistence & analyzers
+├── core/
 │   ├── __init__.py
-│   ├── models.py                   # Dataclasses: ScanConfig, ScanTarget, Finding, ScanResult
-│   ├── validator.py                # RFC URL normalization, query parser & localhost/staging safety guards
-│   ├── http_client.py              # Requests session wrapper with cookie swap, rate limiting & headers
-│   ├── discovery.py                # HTML parser for form extraction, input harvesting & crawling
-│   ├── scoring.py                  # Deduplication, WS-XXX ID assignment, severity sorting & FP suppression
-│   ├── engine.py                   # Scan coordinator (run_scan) with progress callbacks & dead port protection
-│   ├── database.py                 # SQLite persistence layer (scans & findings tables)
-│   ├── auth.py                     # Auth engine: AuthProfile, auto_login, IDORProfile
-│   ├── api_parser.py               # OpenAPI 3.0 / Swagger schema detector & route parser
-│   ├── jwt_analyzer.py             # JWT extractor, decoder, alg:none & sensitive payload inspector
-│   ├── fingerprint.py              # Passive tech stack fingerprinting (server, language, framework, DB, WAF)
-│   ├── surface_mapper.py           # Attack surface mapper, form extractor & JS endpoint regex extractor
-│   └── yaml_rules.py               # Declarative YAML rule loader & Pydantic validation schema
+│   ├── models.py                   # ScanConfig, ScanTarget, Finding, ScanResult dataclasses
+│   ├── engine.py                   # Scan orchestrator with 2s fast-fail reachability guard & deduping
+│   ├── discovery.py                # Same-origin crawler & form/endpoint extractor
+│   ├── http_client.py              # Pooled HTTP client with cookie, timeout, and redirect controls
+│   ├── validator.py                # URL validation, SSRF IP blocker, and ALLOWED_TARGETS enforcement
+│   ├── database.py                 # SQLAlchemy 2.0 ORM (scans, findings, users, refresh_tokens, audit_logs, password_reset_otps)
+│   ├── security.py                 # PBKDF2-HMAC-SHA256 hashing, HS256 JWT tokens, RBAC dependencies
+│   ├── mailer.py                   # Gmail SMTP HTML + plain-text mailer (Welcome banner, Login alert, 6-digit OTP)
+│   ├── limiter.py                  # SlowAPI per-IP rate limiter (5/min on /api/scan)
+│   ├── scoring.py                  # 0–100 posture scoring & A–F grade computation
+│   ├── fingerprint.py              # Passive server/framework/WAF tech-stack fingerprinter
+│   ├── surface_mapper.py           # Interactive attack surface mapper (routes, forms, JS/OpenAPI endpoints)
+│   ├── api_parser.py               # OpenAPI / Swagger spec parser
+│   ├── auth.py                     # Authenticated session helper for IDOR/authenticated checks
+│   ├── jwt_analyzer.py             # JWT weakness inspector (alg=none, missing exp, sensitive claims)
+│   └── yaml_rules.py               # Custom YAML rule loader & regex matcher
 │
-├── checks/                         # Security Analyzers (implementing BaseCheck interface)
-│   ├── __init__.py                 # Check registry exporting AVAILABLE_CHECKS
-│   ├── base_check.py               # Abstract BaseCheck base class & _make_finding factory helper
-│   ├── headers_check.py            # SEC-HDR: Missing HSTS, CSP, XFO, XCTO, Permissions-Policy
-│   ├── cookies_check.py            # SEC-CKI: Set-Cookie HttpOnly, Secure & SameSite attributes
-│   ├── xss_check.py                # SEC-XSS: Two-step canary probe + unescaped tag reflection
-│   ├── sqli_check.py               # SEC-SQL: Non-destructive quote & tautology error probes (5 DB engines)
-│   ├── info_disclosure.py          # SEC-INF: Stack traces, sensitive comments & path probes (/.env, /.git)
-│   ├── csrf_check.py               # SEC-CSRF: Missing anti-CSRF token in forms & dangerous SameSite cookies
-│   ├── open_redirect_check.py      # SEC-RDR: Unvalidated 30x HTTP redirects & meta-refresh canary redirects
-│   ├── cors_check.py               # SEC-CORS: Reflected Origin, wildcard credentials & null Origin
-│   ├── idor_check.py               # SEC-IDOR: Two-user differential horizontal & vertical access check
-│   ├── api_fuzz_check.py           # SEC-API: SQLi & XSS injection fuzzer on OpenAPI endpoints
-│   └── yaml_rules_check.py         # SEC-RULE: Dynamic execution of loaded YAML custom rules
+├── checks/                         # 15 Modular Security Analyzers (AVAILABLE_CHECKS)
+│   ├── __init__.py                 # Registry exporting AVAILABLE_CHECKS
+│   ├── base_check.py               # Abstract BaseCheck contract
+│   ├── headers_check.py            # Security headers (HSTS, CSP, X-Frame-Options, etc.)
+│   ├── cookies_check.py            # HttpOnly, Secure, SameSite cookie flags
+│   ├── xss_check.py                # Reflected XSS canary checks
+│   ├── sqli_check.py               # Error-based SQL injection probes
+│   ├── info_disclosure.py          # Exposed /.env, /.git, stack traces & comments
+│   ├── csrf_check.py               # Missing anti-CSRF tokens
+│   ├── open_redirect_check.py      # Unvalidated redirect parameters (+ open_redirect.py alias)
+│   ├── cors_check.py               # Permissive / reflected CORS policies
+│   ├── ssl_tls_check.py            # HTTPS, TLS version & certificate validation
+│   ├── lfi_check.py                # Path traversal / local file inclusion probes
+│   ├── ssrf_check.py               # Internal/metadata URL fetch checks
+│   ├── dns_recon_check.py          # DNS & security.txt reconnaissance
+│   ├── idor_check.py               # Horizontal/vertical Broken Object Level Authorization
+│   ├── api_fuzz_check.py           # OpenAPI endpoint fuzzing & JWT audit
+│   └── yaml_rules_check.py         # Runs declarative YAML rules from rules/
 │
-└── reporting/                      # Multi-format report generators
+└── reporting/
     ├── __init__.py
-    ├── cli_reporter.py             # ANSI color-coded terminal banner, progress logger, diff & summaries
-    ├── json_reporter.py            # Schema-compliant JSON exporter, report loader & diff comparator
-    ├── csv_reporter.py             # Excel-compatible UTF-8-SIG tabular CSV exporter
-    └── html_reporter.py            # Self-contained executive HTML report builder
+    ├── cli_reporter.py             # Terminal table summary formatter
+    ├── json_reporter.py            # Machine-readable JSON report exporter
+    ├── html_reporter.py            # Standalone styled HTML report exporter
+    ├── csv_reporter.py             # Spreadsheet-ready CSV exporter
+    └── pdf_reporter.py             # Executive PDF report generator (fpdf2)
 ```
 
 ---
 
-## 🎨 2. Modern Frontend Architecture (`frontend_new/`)
+## 🎨 2. Frontend Architecture (`frontend_new/`)
+
+Built with **Vite + Vanilla ES Modules + Chart.js**, featuring a mobile-responsive layout (`<768px`) and strict Auth Gate:
 
 ```text
 frontend_new/
-├── index.html                      # Root HTML entry point
-├── package.json                    # Project metadata, Vite build & Vitest test scripts
-├── vite.config.js                  # Vite bundler configuration & /api, /ws reverse proxy
-├── vitest.config.js                # Vitest test configuration (Node environment)
-├── public/
-│   └── logo.svg                    # Vector shield emblem
+├── index.html                      # Entry HTML with mobile viewport meta & fonts
+├── package.json                    # Vite 6 + Chart.js + Vitest scripts
+├── vite.config.js                  # Dev proxy (/api, /ws -> 127.0.0.1:8000) & build config
 │
-├── tests/                          # Automated Vitest Suite (15/15 passed)
-│   ├── chartHelpers.test.js        # Posture scoring, severity grouping, Chart.js datasets
-│   ├── format.test.js              # HTML escaping, duration formatting, truncation, byte sizes
-│   └── store.test.js               # Reactive pub/sub store mutations & subscription dispatches
+├── src/
+│   ├── main.js                     # App bootstrap entry point
+│   ├── App.js                      # Auth-gated shell, layout coordinator & modal host
+│   ├── router.js                   # Hash-based SPA router
+│   ├── store.js                    # Pub/Sub state store, theme/font persistence, dynamic origin apiUrl
+│   ├── api.js                      # Fetch client with Bearer JWT, token refresh & Blob export downloads
+│   ├── ws.js                       # Native WebSocket client for live scan progress
+│   │
+│   ├── styles/
+│   │   ├── tokens.css              # 60-30-10 Deep Forest & Mint palette tokens (Light/Dark + typography scale)
+│   │   ├── base.css                # Global resets, touch targets, overflow-x guards
+│   │   ├── layout.css              # Sidebar, acrylic header, responsive grids
+│   │   └── components.css          # Cards, modals, tables/card views, drawer, account dropdown, eye toggle
+│   │
+│   ├── utils/
+│   │   ├── format.js               # HTML escaping, durations, byte sizes, grade colors
+│   │   └── chartHelpers.js         # Chart.js severity/category dataset transformers
+│   │
+│   ├── components/
+│   │   ├── Sidebar.js              # Navigation sidebar + mobile slide-in drawer + Quick Audit card
+│   │   ├── Header.js               # Search (Ctrl+K), gateway pill, notifications & Account Menu (Switch/Add/Logout)
+│   │   ├── LoginModal.js           # Sign In / Sign Up / Forgot Password OTP modal with password visibility toggle
+│   │   ├── PostureBanner.js        # Security score ring, grade pill, logged-in user greeting
+│   │   ├── KPIGrid.js              # Summary severity & scan duration cards
+│   │   ├── ChartsPanel.js          # Severity donut & category breakdown bar charts
+│   │   ├── ActivityFeed.js         # Live audit activity feed
+│   │   ├── RecentScanStrip.js      # Recent target quick-switch strip
+│   │   ├── RemediationQueue.js     # Prioritized top findings remediation list
+│   │   ├── ScanLauncher.js         # Quick scan modal launcher
+│   │   ├── FilterBar.js            # Severity, category & search filter controls
+│   │   ├── FindingsLedger.js       # Findings table (desktop) & card view (mobile)
+│   │   ├── DetailInspector.js      # Finding drawer (slide-over desktop / full-screen mobile) + AI Fix tab
+│   │   ├── ExportStation.js        # Authenticated PDF/HTML/JSON/CSV export cards with size probe
+│   │   ├── ScanSelector.js         # Baseline vs. Target scan picker for diff comparison
+│   │   ├── DiffView.js             # Posture transition bar, 4 diff KPIs, HTML Fix Certificate & 3-tab diff tables
+│   │   ├── HistoryTable.js         # Paginated audit history + mobile icon actions + authenticated exports
+│   │   ├── FingerprintPanel.js     # Tech-stack fingerprint cards
+│   │   ├── SurfaceMapPanel.js      # Discovered routes & forms explorer
+│   │   └── Toast.js                # Toast notification manager
+│   │
+│   └── pages/
+│       ├── Overview.js             # #/overview — Main executive dashboard
+│       ├── ThreatMonitor.js        # #/threats — Live threat & severity monitor
+│       ├── ScanAnalyze.js          # #/scan — Full scan configuration, live progress & CLI preview
+│       ├── Ledger.js               # #/ledger — Filterable vulnerability ledger + detail inspector
+│       ├── FixVerify.js            # #/verify — Differential fix verification & certificate page
+│       ├── Recon.js                # #/recon — Fingerprinting & attack surface mapping
+│       ├── History.js              # #/history — Audit history & report downloads
+│       └── Settings.js             # #/settings — Theme, font size, gateway health test & preferences
 │
-└── src/
-    ├── main.js                     # Application entry point (CSS imports, initStore, initRouter, health)
-    ├── App.js                      # Root layout shell with Sidebar, Header, Modal & Toast
-    ├── router.js                   # Hash-based client-side router with query parameter support
-    ├── store.js                    # Reactive pub/sub store (theme, activeScan, scans, toast, modals)
-    ├── api.js                      # REST API client wrapper (fetch)
-    ├── ws.js                       # WebSocket client wrapper for live progress streaming
-    │
-    ├── styles/                     # Pure CSS Design System
-    │   ├── tokens.css              # Theme tokens (Alabaster Light & Deep Forest Dark palettes)
-    │   ├── base.css                # Typography, global resets & normalize
-    │   ├── components.css          # Buttons, cards, pills, tables, drawer & toast keyframes
-    │   └── layout.css              # Responsive 12-column grid system & layout containers
-    │
-    ├── utils/                      # Helper Functions
-    │   ├── format.js               # HTML escaping, duration formatting, truncation, byte sizes
-    │   └── chartHelpers.js         # Chart.js dataset builders & posture deduction algorithm
-    │
-    ├── components/                 # Reusable Modular UI Components (20 Components)
-    │   ├── Header.js               # Top navigation header with page title, search & new scan trigger
-    │   ├── Sidebar.js              # Collapsible sidebar with navigation, theme toggle & 30s gateway health ping
-    │   ├── ScanLauncher.js         # Scan input form, module checkboxes, live progress & modal variant
-    │   ├── PostureBanner.js        # Posture score ring (0-100), Grade badge (A-F) & scan metadata
-    │   ├── KPIGrid.js              # 5 KPI summary cards (Total, High, Medium, Low/Info, Endpoints)
-    │   ├── ChartsPanel.js          # Chart.js Severity Donut & Stacked Category Bar
-    │   ├── RemediationQueue.js     # Priority queue showing top actionable remediations
-    │   ├── FilterBar.js            # Filter bar with live badge counts, debounced search & sort
-    │   ├── FindingsLedger.js       # Filterable & searchable vulnerability table with pagination
-    │   ├── DetailInspector.js      # Slide-over drawer with Evidence, Remediation & Raw JSON tabs
-    │   ├── ExportStation.js        # One-click export download cards with background HEAD size detection
-    │   ├── ScanSelector.js         # Scan A (Baseline) and Scan B (Current) comparison dropdowns
-    │   ├── DiffView.js             # Posture transition bar (Delta), 4 KPIs & 3-tab diff analysis
-    │   ├── HistoryTable.js         # Historical assessment table with Load, Ledger & Delete actions
-    │   ├── FingerprintPanel.js     # 6-grid tech stack card (Server, Framework, Language, DB, CDN, WAF)
-    │   ├── SurfaceMapPanel.js      # Discovered routes, methods, forms & JS endpoints display
-    │   └── Toast.js                # Bottom-right auto-dismissing toast notifications stack
-    │
-    └── pages/                      # Application Page Views (6 Pages)
-        ├── Overview.js             # Security Posture Overview (Banner, KPIs, Charts, Remediation, Export)
-        ├── Ledger.js               # Dedicated Findings Ledger with query param pre-filters
-        ├── FixVerify.js            # Fix & Verify differential comparison page
-        ├── History.js              # Audit Assessment History page with embedded reports repository
-        ├── Recon.js                # Passive Reconnaissance & Attack Surface Mapping page
-        └── Settings.js             # System & Gateway Settings page with Theme preview & Danger Zone
+└── tests/                          # Vitest Frontend Unit Tests (15 tests)
+    ├── chartHelpers.test.js
+    ├── format.test.js
+    └── store.test.js
 ```
 
 ---
 
-## 🧪 3. Testing Suites
+## 🧪 3. Test Suite (`tests/`) — 80 Passing Tests
 
-- **Backend Pytest Suite (`tests/` — 65 Tests)**:
-  - `test_acceptance.py`: AC-01 through AC-12 (12 tests)
-  - `test_api.py`: FastAPI endpoints and WebSocket progress (11 tests)
-  - `test_checks.py`: 8 core analyzers in vulnerable and secure modes (16 tests)
-  - `test_auth_idor.py`: Dual-user auto-login & differential IDOR checks (5 tests)
-  - `test_api_jwt.py`: OpenAPI extraction, SQLi fuzzing & JWT inspection (5 tests)
-  - `test_recon.py`: Fingerprinting & JavaScript endpoint extraction (4 tests)
-  - `test_engine_and_diff.py`: Deduplication, scoring, DB persistence & diff (7 tests)
-  - `test_yaml_rules.py`: Custom YAML rules schemas & `--fail-on` gate (4 tests)
-- **Frontend Vitest Suite (`frontend_new/tests/` — 15 Tests)**:
-  - `chartHelpers.test.js`: Posture calculations & Chart.js data models (6 tests)
-  - `format.test.js`: String & number formatting utilities (6 tests)
-  - `store.test.js`: Pub/sub state management (3 tests)
-- **Total Combined Test Suite: 80 Automated Tests (80/80 Passed).**
-
----
-
-## 🛠️ 4. Tech Stack Reference
-
-- **Backend Core:** Python 3.11+, Requests, BeautifulSoup4, SQLite3, PyYAML
-- **Gateway:** FastAPI 0.115+, Uvicorn, WebSockets, Pydantic v2, HTTPX
-- **Frontend:** Modern ES Modules, Vite 6, Chart.js 4, Pure CSS Custom Properties (Tokens)
-- **Testing:** Pytest 8, Vitest 5
-- **Containers & CI:** Docker, Docker Compose, GitHub Actions
+```text
+tests/
+├── conftest.py                     # Session fixture managing vulnerable_test_app (vuln / --secure modes)
+├── test_acceptance.py              # 12 end-to-end acceptance tests (AC-01 through AC-12)
+├── test_advanced_checks.py         # SSL/TLS, LFI, SSRF, and DNSRecon unit tests
+├── test_ai_fix.py                  # AI remediation endpoint auth & fallback tests
+├── test_api.py                     # FastAPI REST, recon, diff, exports & WebSocket integration tests
+├── test_api_jwt.py                 # OpenAPI parser, API fuzzer & JWT inspector tests
+├── test_async_queue.py             # Async 202 scan queue & polling verification
+├── test_auth_idor.py               # Authenticated scan engine & IDOR detection tests
+├── test_auth_jwt.py                # JWT auth, RBAC, Cloud Mode hardening & 6-digit OTP reset tests
+├── test_checks.py                  # Core analyzer unit tests (Headers, Cookies, XSS, SQLi, Info, CSRF, Redirect, CORS)
+├── test_engine_and_diff.py         # Deduplication, sorting, DB persistence & diff comparison tests
+├── test_pdf_export.py              # Authenticated PDF report generation test
+├── test_recon.py                   # Tech-stack fingerprinting & attack surface mapping tests
+├── test_ssrf_ratelimit.py          # Cloud SSRF/metadata blocking, ALLOWED_TARGETS & rate limit tests
+└── test_yaml_rules.py              # YAML custom rule loader & CLI --fail-on exit code tests
+```

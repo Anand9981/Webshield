@@ -49,3 +49,8 @@ demo_*.html
 # Secrets & Backups
 .env
 backups/
+
+# Product Requirements Documents (Local only)
+PRD.md
+PRD_v3.md
+WebShield_v3.0_Final_PRD.docx

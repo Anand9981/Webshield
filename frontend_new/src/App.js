@@ -49,29 +49,64 @@ export function initApp() {
 
   let currentPath = '#/overview';
   let currentTitle = 'Overview';
+  let currentRouteObj = routes['#/overview'];
+  let currentQueryParams = {};
+
+  function renderAuthGate() {
+    sidebarContainer.innerHTML = '';
+    mainContent.innerHTML = `
+      <div class="card" style="max-width: 420px; margin: 48px auto; text-align: center; padding: 32px 24px;">
+        <div style="font-size: 40px; margin-bottom: 12px;">🛡️</div>
+        <h2 style="margin: 0 0 8px; font-size: 20px;">Authentication Required</h2>
+        <p style="color: var(--text-muted); font-size: 14px; margin: 0 0 20px;">
+          Please sign in to access WebShield Enterprise security dashboards, scans, and reports.
+        </p>
+        <button id="auth-gate-login-btn" class="btn btn-primary" style="width: 100%; height: 44px;">
+          Sign In to WebShield
+        </button>
+      </div>
+    `;
+    const btn = mainContent.querySelector('#auth-gate-login-btn');
+    if (btn) {
+      btn.addEventListener('click', () => store.setState({ loginModalOpen: true }));
+    }
+  }
 
   function renderLayout(path, title) {
     currentPath = path;
     currentTitle = title;
-    renderSidebar(sidebarContainer, path);
+    const isAuthed = Boolean(store.getState().user);
+    if (isAuthed) {
+      renderSidebar(sidebarContainer, path);
+    } else {
+      sidebarContainer.innerHTML = '';
+    }
     renderHeader(headerContainer, title);
   }
 
-  let lastUserName = store.getState().user?.name;
+  let lastUserName = store.getState().user?.name || null;
 
   // Subscribe modal, sidebar & user state
   store.subscribe((state) => {
+    const isAuthed = Boolean(state.user);
     const sidebarEl = document.getElementById('sidebar-element');
     const backdropEl = document.getElementById('sidebar-backdrop');
-    if (sidebarEl) sidebarEl.classList.toggle('open', Boolean(state.isSidebarOpen));
-    if (backdropEl) backdropEl.classList.toggle('open', Boolean(state.isSidebarOpen));
+    if (sidebarEl) sidebarEl.classList.toggle('open', isAuthed && Boolean(state.isSidebarOpen));
+    if (backdropEl) backdropEl.classList.toggle('open', isAuthed && Boolean(state.isSidebarOpen));
 
-    if (state.user?.name !== lastUserName) {
-      lastUserName = state.user?.name;
-      renderHeader(headerContainer, currentTitle);
+    const nextUserName = state.user?.name || null;
+    if (nextUserName !== lastUserName) {
+      lastUserName = nextUserName;
+      renderLayout(currentPath, currentTitle);
+      if (isAuthed && currentRouteObj) {
+        mainContent.innerHTML = '';
+        currentRouteObj.render(mainContent, currentQueryParams);
+      } else if (!isAuthed) {
+        renderAuthGate();
+      }
     }
 
-    if (state.scanModalOpen) {
+    if (state.scanModalOpen && isAuthed) {
       renderScanLauncherModal(modalContainer, () => {
         modalContainer.innerHTML = '';
       }, (completedScan) => {
@@ -92,7 +127,14 @@ export function initApp() {
   router.onRoute((path, routeObj, queryParams) => {
     cleanupOverview();
     cleanupThreatMonitor();
+    currentRouteObj = routeObj;
+    currentQueryParams = queryParams;
     renderLayout(path, routeObj.title);
+    if (!store.getState().user) {
+      renderAuthGate();
+      store.setState({ loginModalOpen: true });
+      return;
+    }
     mainContent.innerHTML = '';
     routeObj.render(mainContent, queryParams);
   });

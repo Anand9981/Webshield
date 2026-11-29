@@ -3,12 +3,10 @@ WebShield API — JWT Authentication, RBAC & Audit Log Routes
 """
 import os
 import secrets
-import smtplib
-from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from backend.core.database import (
@@ -26,11 +24,17 @@ from backend.core.database import (
 )
 from backend.core.security import (
     hash_password,
+    verify_password,
     create_access_token,
     create_refresh_token,
     decode_token,
     get_current_user,
     require_role,
+)
+from backend.core.mailer import (
+    send_otp_email,
+    send_login_alert_email,
+    send_welcome_email,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
@@ -69,7 +73,7 @@ def _issue_tokens(user: dict) -> dict:
 
 
 @router.post("/register")
-def register_user(req: RegisterRequest, request: Request):
+def register_user(req: RegisterRequest, request: Request, background_tasks: BackgroundTasks):
     """Register a new operator with role (Admin or Viewer) and return JWT tokens."""
     name = req.name.strip() or "Operator"
     email = req.email.strip().lower()
@@ -89,13 +93,14 @@ def register_user(req: RegisterRequest, request: Request):
     user = create_user(name=name, email=email, password_hash=pw_hash, salt=salt, role=role)
     ip = request.client.host if request.client else None
     create_audit_log(user["id"], email, "REGISTER", ip_address=ip)
+    background_tasks.add_task(send_welcome_email, email, name)
 
     return {**_issue_tokens(user), "status": "registered"}
 
 
 @router.post("/login")
-def login_or_register(req: LoginRequest, request: Request):
-    """Authenticate an operator (or auto-register via UI quick-login) and return Access + Refresh JWT."""
+def login_or_register(req: LoginRequest, request: Request, background_tasks: BackgroundTasks):
+    """Authenticate a registered operator and return Access + Refresh JWT."""
     email = req.email.strip().lower()
     password = req.password
     name = req.name.strip() if req.name else None
@@ -107,15 +112,12 @@ def login_or_register(req: LoginRequest, request: Request):
     existing = get_user_by_email(email)
 
     if existing is None:
-        if not name:
-            raise HTTPException(status_code=401, detail="Invalid email or password.")
-        salt = os.urandom(16).hex()
-        pw_hash = hash_password(password, salt)
-        user = create_user(name=name, email=email, password_hash=pw_hash, salt=salt, role="Admin")
-        create_audit_log(user["id"], email, "REGISTER", ip_address=ip)
-        return {**_issue_tokens(user), "status": "registered"}
+        raise HTTPException(
+            status_code=401,
+            detail="Account not found. Please Sign Up first.",
+        )
 
-    if hash_password(password, existing["salt"]) != existing["password_hash"]:
+    if not verify_password(password, existing["salt"], existing["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid password for this email.")
 
     if name and existing["name"] != name:
@@ -123,6 +125,7 @@ def login_or_register(req: LoginRequest, request: Request):
         existing["name"] = name
 
     create_audit_log(existing["id"], email, "LOGIN", ip_address=ip)
+    background_tasks.add_task(send_login_alert_email, email, existing["name"], ip)
     return {**_issue_tokens(existing), "status": "authenticated"}
 
 
@@ -180,30 +183,6 @@ class ResetPasswordRequest(BaseModel):
     new_password: str
 
 
-def _send_otp_email(to_email: str, otp_code: str) -> bool:
-    """Send 6-digit OTP via SMTP if configured; returns True if emailed."""
-    host = os.environ.get("SMTP_HOST", "").strip()
-    user = os.environ.get("SMTP_USER", "").strip()
-    password = os.environ.get("SMTP_PASS", "").strip()
-    port = int(os.environ.get("SMTP_PORT", "587"))
-    if not host or not user or not password:
-        return False
-
-    msg = EmailMessage()
-    msg["Subject"] = "WebShield Enterprise - Password Reset OTP"
-    msg["From"] = user
-    msg["To"] = to_email
-    msg.set_content(f"Your WebShield password reset OTP is: {otp_code}\nThis code expires in 10 minutes.")
-    try:
-        with smtplib.SMTP(host, port, timeout=8) as server:
-            server.starttls()
-            server.login(user, password)
-            server.send_message(msg)
-        return True
-    except Exception:
-        return False
-
-
 @router.post("/forgot-password")
 def forgot_password(req: ForgotPasswordRequest):
     """Generate a 6-digit OTP for password reset (10-minute expiry)."""
@@ -216,7 +195,7 @@ def forgot_password(req: ForgotPasswordRequest):
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
     create_password_reset_otp(email, otp_code, expires_at)
 
-    emailed = _send_otp_email(email, otp_code)
+    emailed = send_otp_email(email, otp_code)
     resp = {"message": "OTP generated for password reset.", "emailed": emailed}
     if not emailed:
         resp["dev_otp"] = otp_code

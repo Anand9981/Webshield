@@ -1,7 +1,9 @@
 """
 WebShield API — FastAPI Gateway Entry Point
 """
+import logging
 import os
+import backend.config.settings  # noqa: F401 — loads .env before reading env vars
 import sentry_sdk
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -18,13 +20,18 @@ from backend.api.routes.auth import router as auth_router
 from backend.api.routes.ai import router as ai_router
 from backend.api.ws import router as ws_router
 
+logger = logging.getLogger("webshield.api")
+
 SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
 if SENTRY_DSN:
-    sentry_sdk.init(
-        dsn=SENTRY_DSN,
-        traces_sample_rate=0.2,
-        environment=os.environ.get("WEBSHIELD_ENV", "production"),
-    )
+    try:
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            traces_sample_rate=0.2,
+            environment=os.environ.get("WEBSHIELD_ENV", "production"),
+        )
+    except Exception as exc:
+        logger.warning("Skipping invalid SENTRY_DSN: %s", exc)
 
 app = FastAPI(
     title="WebShield API",

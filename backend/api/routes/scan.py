@@ -10,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 
 from backend.config.settings import CATEGORIES
 from backend.core.models import ScanConfig, ScanResult, Finding
-from backend.core.validator import validate_url, parse_params, enforce_safety, ValidationError
+from backend.core.validator import validate_url, parse_params, enforce_safety, is_target_allowed, ValidationError
 from backend.core.engine import run_scan
 from backend.core.database import (
     save_scan,
@@ -137,6 +137,12 @@ async def trigger_scan(
         parsed_params = parse_params(req.params)
     except ValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    if not is_target_allowed(clean_url):
+        raise HTTPException(
+            status_code=403,
+            detail="Target URL is not in ALLOWED_TARGETS or is blocked in Cloud Mode.",
+        )
 
     checks = [c for c in req.checks_enabled if c in CATEGORIES]
     if not checks:

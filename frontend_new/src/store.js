@@ -13,13 +13,13 @@ const savedUser = (() => {
   } catch {
     return null;
   }
-})() || { name: 'Parmanand Sahu', email: 'parmanand@webshield.local' };
+})();
 
 const initialState = {
   theme: storage.getItem('ws_theme') || 'light',
   fontSize: storage.getItem('ws_font_size') || 'medium',
   user: savedUser,
-  loginModalOpen: false,
+  loginModalOpen: !savedUser,
   isSidebarOpen: false,
   apiUrl: storage.getItem('ws_api_url') || 'http://127.0.0.1:8000',
   activeScan: null,

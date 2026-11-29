@@ -3,7 +3,7 @@ WebShield API — Reconnaissance & Attack Surface Mapping Routes
 Provides tech stack fingerprinting and full surface mapping endpoints.
 """
 from fastapi import APIRouter, HTTPException, Query
-from backend.core.validator import validate_url, enforce_safety, ValidationError
+from backend.core.validator import validate_url, enforce_safety, is_target_allowed, ValidationError
 from backend.core.http_client import HttpClient
 from backend.core.fingerprint import detect_tech_stack
 from backend.core.surface_mapper import build_surface_map
@@ -22,6 +22,8 @@ def get_fingerprint(url: str = Query(..., description="Target URL to fingerprint
         enforce_safety(clean_url)
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    if not is_target_allowed(clean_url):
+        raise HTTPException(status_code=403, detail="Target URL is not in ALLOWED_TARGETS or is blocked in Cloud Mode.")
 
     client = HttpClient(base_url=clean_url, timeout=4.0)
     try:
@@ -46,6 +48,8 @@ def get_surface_map(url: str = Query(..., description="Target URL to map attack 
         enforce_safety(clean_url)
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    if not is_target_allowed(clean_url):
+        raise HTTPException(status_code=403, detail="Target URL is not in ALLOWED_TARGETS or is blocked in Cloud Mode.")
 
     client = HttpClient(base_url=clean_url, timeout=4.0)
     try:

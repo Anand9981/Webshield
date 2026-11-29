@@ -2410,3 +2410,126 @@
     min-height: 44px;
   }
 }
+
+@media (max-width: 767px) {
+  .diff-posture-bar {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+
+  .diff-posture-arrow {
+    transform: rotate(90deg);
+    margin: 6px auto !important;
+  }
+
+  .diff-cert-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .diff-cert-card #download-verify-cert-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  #diff-tabs {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+
+  .diff-tab-content {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+.ws-pass-wrap {
+  position: relative;
+}
+
+.ws-pass-wrap .input {
+  padding-right: 42px;
+}
+
+.ws-pass-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.ws-pass-toggle:hover,
+.ws-pass-toggle.active {
+  color: var(--mint-500);
+}
+
+.ws-user-menu-wrap {
+  position: relative;
+}
+
+.ws-user-dropdown {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 230px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(10, 25, 18, 0.16);
+  padding: 6px;
+  z-index: 1200;
+}
+
+.ws-user-dropdown.open {
+  display: block;
+}
+
+.ws-user-dropdown-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 4px;
+}
+
+.ws-user-dropdown-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 10px 12px;
+  min-height: 40px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-user-dropdown-item:hover {
+  background: var(--bg-subtle);
+}
+
+.ws-user-dropdown-danger {
+  color: var(--sev-critical);
+}
+
+.ws-user-dropdown-danger:hover {
+  background: rgba(244, 63, 94, 0.1);
+}

@@ -22,8 +22,18 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def hash_password(password: str, salt: str) -> str:
-    """Compute salted SHA-256 hash."""
-    return hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+    """Compute salted PBKDF2-HMAC-SHA256 password hash (200k iterations)."""
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000)
+    return f"pbkdf2_sha256${dk.hex()}"
+
+
+def verify_password(password: str, salt: str, stored_hash: str) -> bool:
+    """Verify password against PBKDF2-HMAC-SHA256 (or legacy salted SHA-256)."""
+    if stored_hash.startswith("pbkdf2_sha256$"):
+        expected = hash_password(password, salt)
+        return secrets.compare_digest(expected, stored_hash)
+    legacy = hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+    return secrets.compare_digest(legacy, stored_hash)
 
 
 def create_access_token(user: Dict[str, Any]) -> str:

@@ -14,7 +14,7 @@ import { escapeHtml, truncate } from '../utils/format.js';
 export function renderHeader(container, pageTitle = 'Overview') {
   const state = store.getState();
   const theme = state.theme || 'light';
-  const userName = state.user?.name || 'Parmanand Sahu';
+  const userName = state.user?.name || 'Guest';
   const userInitial = userName.trim().charAt(0).toUpperCase() || 'P';
 
   container.innerHTML = `
@@ -56,11 +56,25 @@ export function renderHeader(container, pageTitle = 'Overview') {
           <span class="ws-badge-dot"></span>
         </button>
 
-        <!-- User Profile Pill (Click to Switch / Sign In) -->
-        <div class="ws-user-pill" id="header-user-profile" title="Switch Account / Sign In">
-          <div class="ws-user-avatar">${escapeHtml(userInitial)}</div>
-          <span class="ws-user-name">${escapeHtml(userName)}</span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        <!-- User Profile Pill & Account Menu -->
+        <div class="ws-user-menu-wrap" id="header-user-wrap">
+          <div class="ws-user-pill" id="header-user-profile" title="Account Menu">
+            <div class="ws-user-avatar">${escapeHtml(userInitial)}</div>
+            <span class="ws-user-name">${escapeHtml(userName)}</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </div>
+          ${state.user ? `
+          <div class="ws-user-dropdown" id="header-user-dropdown">
+            <div class="ws-user-dropdown-head">
+              <div style="font-weight:700;font-size:13px;color:var(--text-primary);">${escapeHtml(state.user.name || 'Operator')}</div>
+              <div style="font-size:11px;color:var(--text-muted);word-break:break-all;">${escapeHtml(state.user.email || '')}</div>
+              <span class="badge" style="margin-top:6px;display:inline-block;font-size:10px;">${escapeHtml(state.user.role || 'Admin')}</span>
+            </div>
+            <button type="button" class="ws-user-dropdown-item" id="menu-switch-account">🔄 Switch Account</button>
+            <button type="button" class="ws-user-dropdown-item" id="menu-add-account">➕ Add New Account</button>
+            <button type="button" class="ws-user-dropdown-item ws-user-dropdown-danger" id="menu-logout-btn">🚪 Logout</button>
+          </div>
+          ` : ''}
         </div>
 
         <!-- New Scan Quick Trigger -->
@@ -113,11 +127,48 @@ export function renderHeader(container, pageTitle = 'Overview') {
     });
   }
 
-  // User Profile pill click → open Login / Switch Account modal
+  // User Profile pill click → toggle Account Menu (or open Login if guest)
   const userProfile = container.querySelector('#header-user-profile');
+  const userDropdown = container.querySelector('#header-user-dropdown');
+  const userWrap = container.querySelector('#header-user-wrap');
+
   if (userProfile) {
-    userProfile.addEventListener('click', () => {
-      store.setState({ loginModalOpen: true });
+    userProfile.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!store.getState().user || !userDropdown) {
+        store.setState({ loginModalOpen: true, loginModalMode: 'signin' });
+        return;
+      }
+      userDropdown.classList.toggle('open');
+    });
+  }
+
+  if (userDropdown && userWrap) {
+    document.addEventListener('click', (e) => {
+      if (!userWrap.contains(e.target)) {
+        userDropdown.classList.remove('open');
+      }
+    });
+
+    container.querySelector('#menu-switch-account')?.addEventListener('click', () => {
+      userDropdown.classList.remove('open');
+      store.setState({ loginModalOpen: true, loginModalMode: 'signin' });
+    });
+
+    container.querySelector('#menu-add-account')?.addEventListener('click', () => {
+      userDropdown.classList.remove('open');
+      store.setState({ loginModalOpen: true, loginModalMode: 'signup' });
+    });
+
+    container.querySelector('#menu-logout-btn')?.addEventListener('click', () => {
+      userDropdown.classList.remove('open');
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('ws_access_token');
+        localStorage.removeItem('ws_refresh_token');
+        localStorage.removeItem('ws_user');
+      }
+      store.setState({ user: null, loginModalOpen: true, loginModalMode: 'signin' });
+      store.setToast('Signed out successfully', 'info');
     });
   }
 

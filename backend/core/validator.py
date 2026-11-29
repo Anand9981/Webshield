@@ -125,10 +125,18 @@ def parse_params(param_str: str) -> Dict[str, str]:
 
 
 def is_target_allowed(target_url: str) -> bool:
-    """Return False if WEBSHIELD_CLOUD_MODE=1 and target resolves to loopback/private/metadata IP."""
+    """Return False if target is outside ALLOWED_TARGETS or blocked in WEBSHIELD_CLOUD_MODE=1."""
     url = target_url.strip()
     if not url.startswith(("http://", "https://")):
         url = "http://" + url
+
+    allowed_raw = os.getenv("ALLOWED_TARGETS", "").strip()
+    if allowed_raw:
+        allowed_hosts = {h.strip().lower() for h in allowed_raw.split(",") if h.strip()}
+        hostname = (urlparse(url).hostname or "").lower()
+        if not hostname or hostname not in allowed_hosts:
+            return False
+
     if not is_cloud_environment():
         return True
     try:

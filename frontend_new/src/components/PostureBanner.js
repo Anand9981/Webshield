@@ -7,7 +7,7 @@ import { store } from '../store.js';
 import { escapeHtml } from '../utils/format.js';
 
 export function renderPostureBanner(container, scanData = null) {
-  const userName = store.getState().user?.name || 'Parmanand Sahu';
+  const userName = store.getState().user?.name || 'Operator';
   const targetUrl = scanData?.target_url || scanData?.url || 'http://127.0.0.1:5000';
   const findings = scanData?.findings || [];
   const reqCount = scanData?.total_requests || (findings.length > 0 ? 18 : 0);

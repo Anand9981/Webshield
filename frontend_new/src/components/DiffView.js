@@ -30,7 +30,7 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
   container.innerHTML = `
     <!-- 1. Posture Transition Bar -->
     <div class="card" style="margin-bottom: 20px; background: var(--bg-surface); padding: 20px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+      <div class="diff-posture-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <!-- Left: Before -->
         <div style="display: flex; align-items: center; gap: 14px;">
           <div style="
@@ -49,8 +49,8 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
         </div>
 
         <!-- Center: Arrow & Posture Delta -->
-        <div style="text-align: center;">
-          <div style="font-size: 24px; color: var(--forest); line-height: 1; margin-bottom: 4px;">➔</div>
+        <div class="diff-posture-delta" style="text-align: center;">
+          <div class="diff-posture-arrow" style="font-size: 24px; color: var(--forest); line-height: 1; margin-bottom: 4px;">➔</div>
           <div style="font-size: 12px; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Posture Delta</div>
           <div style="font-size: 22px; font-weight: 800; color: ${scoreDiffColor};">
             ${scoreDiffSign} pts
@@ -105,7 +105,7 @@ export function renderDiffView(container, diffData = null, onSelectFinding = nul
     </div>
 
     <!-- 3. Fix Verification Certificate -->
-    <div class="card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-left: 4px solid ${regressions.length === 0 && resolved.length > 0 ? 'var(--emerald)' : 'var(--forest)'};">
+    <div class="card diff-cert-card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-left: 4px solid ${regressions.length === 0 && resolved.length > 0 ? 'var(--emerald)' : 'var(--forest)'};">
       <div>
         <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 4px;">
           🏆 Fix Verification Certificate

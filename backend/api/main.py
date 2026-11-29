@@ -73,15 +73,6 @@ def health_check():
     return {"status": "ok", "version": "3.0"}
 
 
-@app.get("/demo", tags=["Demo Preview"])
-def demo_preview():
-    """Serves the standalone SecureX visual theme preview."""
-    demo_file = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "demo_preview.html"))
-    if os.path.exists(demo_file):
-        return FileResponse(demo_file, media_type="text/html")
-    return {"error": "demo_preview.html not found"}
-
-
 app.include_router(scan_router)
 app.include_router(export_router)
 app.include_router(recon_router)

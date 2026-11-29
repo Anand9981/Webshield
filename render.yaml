@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: webshield-enterprise
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: WEBSHIELD_DATA_DIR
+        value: /app/data
+      - key: WEBSHIELD_DB_PATH
+        value: /app/data/webshield.db

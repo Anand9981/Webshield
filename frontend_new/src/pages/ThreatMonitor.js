@@ -298,13 +298,24 @@ export function renderThreatMonitor(container) {
     });
   }
 
+  let loadedScanDetails = [];
+
+  function _localDayKey(input) {
+    const d = input ? new Date(input) : new Date();
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   function renderHeatmap(findings = [], scans = []) {
-    // Build 7 days labels (D-6 .. Today)
+    // Build 7 days labels (D-6 .. Today) in local timezone
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(Date.now() - i * 86400000);
       days.push({
-        key: d.toISOString().slice(0, 10),
+        key: _localDayKey(d),
         label: i === 0 ? 'Today' : d.toLocaleDateString([], { weekday: 'short' }),
       });
     }
@@ -316,27 +327,38 @@ export function renderThreatMonitor(container) {
       return row;
     });
 
-    // Distribute activeScan findings onto Today (or its started_at day)
     const activeScan = store.getState().activeScan;
-    const activeDayKey = (activeScan?.started_at || new Date().toISOString()).slice(0, 10);
-    let dayIdx = days.findIndex(d => d.key === activeDayKey);
-    if (dayIdx === -1) dayIdx = 6; // Today
-
-    findings.forEach(f => {
-      const cat = f.category || 'Headers';
-      if (matrix[dayIdx][cat] !== undefined) {
-        matrix[dayIdx][cat] += 1;
+    const combinedScans = new Map();
+    if (activeScan?.scan_id) {
+      combinedScans.set(activeScan.scan_id, activeScan);
+    }
+    loadedScanDetails.forEach(s => {
+      if (s?.scan_id && !combinedScans.has(s.scan_id)) {
+        combinedScans.set(s.scan_id, s);
       }
     });
 
-    // Also add historical scan counts lightly across days if available
-    scans.forEach(s => {
-      const sKey = (s.started_at || '').slice(0, 10);
+    // Populate real per-category finding counts across all 7 days
+    combinedScans.forEach(scanObj => {
+      const sKey = _localDayKey(scanObj.started_at || scanObj.finished_at);
       const sIdx = days.findIndex(d => d.key === sKey);
-      if (sIdx >= 0 && sIdx !== dayIdx && (s.total_findings || 0) > 0) {
-        // Spread summary count across first few categories as visual indicator if detailed findings not loaded
-        const count = s.total_findings || 0;
-        matrix[sIdx].Headers += Math.ceil(count / 3);
+      if (sIdx === -1) return;
+      (scanObj.findings || []).forEach(f => {
+        const cat = f.category || 'Headers';
+        if (matrix[sIdx][cat] !== undefined) {
+          matrix[sIdx][cat] += 1;
+        }
+      });
+    });
+
+    // Fallback for any scan summaries whose details haven't loaded yet
+    scans.forEach(s => {
+      const id = s.scan_id ?? s.id;
+      if (combinedScans.has(id)) return;
+      const sKey = _localDayKey(s.started_at);
+      const sIdx = days.findIndex(d => d.key === sKey);
+      if (sIdx >= 0 && (s.total_findings || 0) > 0) {
+        matrix[sIdx].Headers += s.total_findings || 0;
       }
     });
 
@@ -441,20 +463,24 @@ export function renderThreatMonitor(container) {
 
   refreshAll();
 
-  // Fetch scans for 24h timeline and auto-load latest scan if activeScan is empty
+  // Fetch scans for 24h timeline + real 7-day heatmap findings
   api.listScans().then(async scans => {
     if (router.currentRoute !== '#/threats') return;
-    if (!store.getState().activeScan && scans.length > 0) {
-      try {
-        const latestId = scans[0].scan_id ?? scans[0].id;
-        const fullScan = await api.getScan(latestId);
-        if (router.currentRoute !== '#/threats') return;
-        store.setState({ scans, activeScan: fullScan });
-        refreshAll();
-        return;
-      } catch { /* fallback */ }
-    }
-    store.setState({ scans });
+    const sevenDaysAgo = Date.now() - 7 * 86400000;
+    const recentWeek = scans
+      .filter(s => !s.started_at || new Date(s.started_at).getTime() >= sevenDaysAgo)
+      .slice(0, 25);
+
+    const settled = await Promise.allSettled(
+      recentWeek.map(s => api.getScan(s.scan_id ?? s.id))
+    );
+    if (router.currentRoute !== '#/threats') return;
+    loadedScanDetails = settled
+      .filter(r => r.status === 'fulfilled' && r.value)
+      .map(r => r.value);
+
+    const active = store.getState().activeScan || loadedScanDetails[0] || null;
+    store.setState({ scans, ...(active ? { activeScan: active } : {}) });
     refreshAll();
   }).catch(() => {});
 

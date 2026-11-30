@@ -2705,11 +2705,15 @@
     display: none !important;
   }
 
-  .card,
-  .card *,
-  .ws-drawer-body,
-  .ws-drawer-body * {
+  #ai-ask-result,
+  #history-stats-mount .card,
+  .ws-drawer-body code {
     overflow-wrap: anywhere;
     word-break: break-word;
+  }
+
+  table th,
+  table td {
+    white-space: nowrap;
   }
 }

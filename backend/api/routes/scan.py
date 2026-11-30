@@ -121,6 +121,15 @@ def _finding_key(f: Finding):
     return (f.category, f.endpoint, f.parameter or "", f.title)
 
 
+@router.get("/allowed-targets")
+def list_allowed_targets(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """Return configured ALLOWED_TARGETS hostnames for UI quick-pick."""
+    import os
+    raw = os.getenv("ALLOWED_TARGETS", "").strip()
+    targets = [h.strip() for h in raw.split(",") if h.strip()] if raw else []
+    return {"targets": targets}
+
+
 @router.post("/scan", response_model=ScanResponse)
 @limiter.limit("5/minute")
 async def trigger_scan(

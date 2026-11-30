@@ -105,6 +105,7 @@ export const api = {
   health: () => request('/api/health'),
 
   // Scans
+  allowedTargets: () => request('/api/allowed-targets'),
   scan: (scanRequest) => request('/api/scan', {
     method: 'POST',
     body: JSON.stringify(scanRequest),

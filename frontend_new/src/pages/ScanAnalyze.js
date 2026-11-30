@@ -73,6 +73,7 @@ export function renderScanAnalyze(container, queryParams = {}) {
           <div style="grid-column: span 2;">
             <label class="scan-field-label" for="scan-url-input">Target URL</label>
             <input type="text" id="scan-url-input" class="input" value="${initialUrl}" placeholder="http://127.0.0.1:5000" required />
+            <div id="scan-allowed-targets" style="display: none; margin-top: 8px; flex-wrap: wrap; gap: 6px; align-items: center;"></div>
           </div>
           <div>
             <label class="scan-field-label" for="scan-method-select">Method</label>
@@ -247,6 +248,25 @@ export function renderScanAnalyze(container, queryParams = {}) {
   // === DOM References ===
   const form = container.querySelector('#scan-analyze-form');
   const urlInput = container.querySelector('#scan-url-input');
+  const allowedTargetsWrap = container.querySelector('#scan-allowed-targets');
+  if (allowedTargetsWrap && urlInput) {
+    api.allowedTargets().then((res) => {
+      const list = res?.targets || [];
+      if (!list.length) return;
+      allowedTargetsWrap.style.display = 'flex';
+      allowedTargetsWrap.innerHTML = `<span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Quick Pick:</span>` +
+        list.map((host) => {
+          const full = host.startsWith('localhost') || host.startsWith('127.0.0.1') ? `http://${host}` : `https://${host}`;
+          return `<button type="button" class="btn btn-outline quick-target-chip" data-url="${full}" style="font-size: 11px; padding: 3px 9px; min-height: 28px;">${host}</button>`;
+        }).join('');
+      allowedTargetsWrap.querySelectorAll('.quick-target-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          urlInput.value = chip.dataset.url;
+          urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      });
+    }).catch(() => {});
+  }
   const methodSelect = container.querySelector('#scan-method-select');
   const paramsInput = container.querySelector('#scan-params-input');
   const cookieInput = container.querySelector('#scan-cookie-input');

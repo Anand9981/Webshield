@@ -37,6 +37,13 @@ const initialState = {
   },
   selectedFinding: null,
   scanModalOpen: false,
+  notifications: (() => {
+    try {
+      return JSON.parse(storage.getItem('ws_notifications') || '[]');
+    } catch {
+      return [];
+    }
+  })(),
 };
 
 function applyTheme(theme) {
@@ -94,9 +101,23 @@ export class Store {
   }
 
   setToast(message, type = 'info') {
+    const entry = {
+      id: Date.now() + Math.random(),
+      message,
+      type,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    const next = [entry, ...(this.state.notifications || [])].slice(0, 30);
+    storage.setItem('ws_notifications', JSON.stringify(next));
+    this.setState({ notifications: next });
     if (toast && typeof toast.show === 'function') {
       toast.show(message, type);
     }
+  }
+
+  clearNotifications() {
+    storage.removeItem('ws_notifications');
+    this.setState({ notifications: [] });
   }
 }
 

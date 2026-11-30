@@ -82,7 +82,7 @@ export function buildCategoryStacked(findings = []) {
     data: activeCategories.length > 0 ? activeCategories.map(cat => matrix[cat][sev] || 0) : [0],
     backgroundColor: SEVERITY_COLORS[sev],
     borderRadius: 4,
-    barThickness: 18,
+    maxBarThickness: 42,
   }));
 
   return {

@@ -198,7 +198,8 @@ export function renderLoginModal(container, onClose = null) {
   }
 
   if (forgotForm) {
-    forgotForm.addEventListener('submit', async () => {
+    forgotForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
       const email = container.querySelector('#forgot-email-input').value.trim();
       if (!email) { toast.warning('Enter your registered email'); return; }
 
@@ -261,7 +262,8 @@ export function renderLoginModal(container, onClose = null) {
     if (onClose) onClose();
   }
 
-  loginForm.addEventListener('submit', async () => {
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
     const email = container.querySelector('#login-email-input').value.trim();
     const password = container.querySelector('#login-pass-input').value;
     const submitBtn = container.querySelector('#login-submit-btn');
@@ -284,7 +286,8 @@ export function renderLoginModal(container, onClose = null) {
     }
   });
 
-  signupForm.addEventListener('submit', async () => {
+  signupForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
     const name = container.querySelector('#signup-name-input').value.trim();
     const email = container.querySelector('#signup-email-input').value.trim();
     const password = container.querySelector('#signup-pass-input').value;

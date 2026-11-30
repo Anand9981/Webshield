@@ -4,6 +4,7 @@
  * Right: Category Stacked Bar (8 categories × severity breakdown)
  */
 import Chart from 'chart.js/auto';
+import { router } from '../router.js';
 import { buildSeverityDonut, buildCategoryStacked, computePostureScore, SEVERITY_COLORS, ALL_CATEGORIES } from '../utils/chartHelpers.js';
 
 let severityDonutInstance = null;
@@ -85,13 +86,16 @@ export function renderChartsPanel(container, findings = []) {
               </span>
             </div>
           </div>
-          <div class="chart-filter-pills">
-            <button class="chart-tab-btn active" style="pointer-events: none;">All Categories</button>
+          <div class="chart-filter-pills" id="category-chart-filters" style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="chart-tab-btn active" data-sev="all">All</button>
+            <button type="button" class="chart-tab-btn" data-sev="high">Crit/High</button>
+            <button type="button" class="chart-tab-btn" data-sev="medium">Medium</button>
+            <button type="button" class="chart-tab-btn" data-sev="low">Low/Info</button>
           </div>
         </div>
 
         <div class="chart-canvas-wrap">
-          <canvas id="dashCategoryBar"></canvas>
+          <canvas id="dashCategoryBar" style="cursor: pointer;"></canvas>
         </div>
 
         <!-- Compact category legend -->
@@ -115,7 +119,6 @@ export function renderChartsPanel(container, findings = []) {
       type: 'doughnut',
       data: donutData,
       options: {
-        indexAxis: 'y',
         animation: false,
         responsive: true,
         maintainAspectRatio: false,
@@ -137,18 +140,35 @@ export function renderChartsPanel(container, findings = []) {
     });
   }
 
-  // === Init Category Stacked Bar ===
+  // === Init Category Stacked Bar (Vertical + Interactive Filters + Click to Ledger) ===
   const barCanvas = container.querySelector('#dashCategoryBar');
-  if (barCanvas) {
-    const barData = buildCategoryStacked(findings);
+  function renderBar(filterMode = 'all') {
+    if (categoryBarInstance) { categoryBarInstance.destroy(); categoryBarInstance = null; }
+    if (!barCanvas) return;
+
+    const filtered = findings.filter(f => {
+      const s = String(f.severity || 'Info').toLowerCase();
+      if (filterMode === 'high') return s === 'critical' || s === 'high';
+      if (filterMode === 'medium') return s === 'medium';
+      if (filterMode === 'low') return s === 'low' || s === 'info';
+      return true;
+    });
+
+    const barData = buildCategoryStacked(filtered);
     categoryBarInstance = new Chart(barCanvas.getContext('2d'), {
       type: 'bar',
       data: barData,
       options: {
-        indexAxis: 'y',
         animation: false,
         responsive: true,
         maintainAspectRatio: false,
+        onClick: (_, elements) => {
+          if (!elements.length) return;
+          const label = barData.labels[elements[0].index];
+          if (label && label !== 'No Findings') {
+            router.navigate(`#/ledger?category=${encodeURIComponent(label)}`);
+          }
+        },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -159,8 +179,13 @@ export function renderChartsPanel(container, findings = []) {
             bodyFont: { family: 'Plus Jakarta Sans, sans-serif', size: 12 },
             mode: 'index',
             intersect: false,
+            filter: (item) => item.raw > 0,
             callbacks: {
-              label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}`
+              label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}`,
+              footer: (items) => {
+                const total = items.reduce((s, it) => s + (it.raw || 0), 0);
+                return total > 0 ? `Total: ${total} (Click bar to inspect)` : '';
+              }
             }
           }
         },
@@ -169,15 +194,16 @@ export function renderChartsPanel(container, findings = []) {
             stacked: true,
             grid: { display: false },
             ticks: {
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 10, weight: '600' },
-              color: '#81988A',
-              maxRotation: 45,
-              minRotation: 30
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
+              color: '#52665C',
+              maxRotation: barData.labels.length > 5 ? 30 : 0,
+              minRotation: 0
             }
           },
           y: {
             stacked: true,
             beginAtZero: true,
+            suggestedMax: 3,
             grid: { color: 'rgba(220, 230, 218, 0.5)' },
             ticks: {
               font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
@@ -190,4 +216,14 @@ export function renderChartsPanel(container, findings = []) {
       }
     });
   }
+
+  renderBar('all');
+
+  container.querySelectorAll('#category-chart-filters .chart-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      container.querySelectorAll('#category-chart-filters .chart-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderBar(btn.dataset.sev || 'all');
+    });
+  });
 }

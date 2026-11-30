@@ -50,11 +50,34 @@ export function renderHeader(container, pageTitle = 'Overview') {
           <span id="header-gateway-text">Gateway Active (Port 8000)</span>
         </div>
 
-        <!-- Notification Bell Icon with Badge Dot -->
-        <button class="ws-icon-circle-btn" id="btn-notifications" title="Notifications" aria-label="Notifications">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-          <span class="ws-badge-dot"></span>
-        </button>
+        <!-- Notification Bell Icon with Dropdown -->
+        <div class="ws-user-menu-wrap" id="header-notif-wrap">
+          <button class="ws-icon-circle-btn" id="btn-notifications" title="Notifications" aria-label="Notifications">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            ${(state.notifications || []).length > 0 ? '<span class="ws-badge-dot" id="notif-badge-dot"></span>' : ''}
+          </button>
+          <div class="ws-user-dropdown ws-notif-dropdown" id="header-notif-dropdown">
+            <div class="ws-user-dropdown-head" style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-weight:700;font-size:13px;color:var(--text-primary);">Notifications</span>
+              <span style="font-size:11px;color:var(--text-muted);" id="notif-count-label">${(state.notifications || []).length} total</span>
+            </div>
+            <div id="notif-list-body" style="max-height:260px;overflow-y:auto;">
+              ${(state.notifications || []).length === 0
+                ? '<div style="padding:18px 12px;text-align:center;font-size:12.5px;color:var(--text-muted);">No notifications yet.</div>'
+                : (state.notifications || []).map(n => `
+                  <div style="padding:9px 10px;border-bottom:1px solid var(--border-soft);font-size:12px;line-height:1.45;">
+                    <div style="color:var(--text-primary);font-weight:500;">${escapeHtml(n.message)}</div>
+                    <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${escapeHtml(n.time || '')}</div>
+                  </div>
+                `).join('')}
+            </div>
+            ${(state.notifications || []).length > 0 ? `
+              <button type="button" class="ws-user-dropdown-item ws-user-dropdown-danger" id="btn-clear-notifications" style="justify-content:center;border-top:1px solid var(--border-soft);margin-top:4px;">
+                🗑️ Clear Notifications
+              </button>
+            ` : ''}
+          </div>
+        </div>
 
         <!-- User Profile Pill & Account Menu -->
         <div class="ws-user-menu-wrap" id="header-user-wrap">
@@ -119,11 +142,31 @@ export function renderHeader(container, pageTitle = 'Overview') {
     });
   }
 
-  // Notification button alert toast
+  // Notification Bell dropdown toggle & Clear Notifications
   const notifBtn = container.querySelector('#btn-notifications');
-  if (notifBtn) {
-    notifBtn.addEventListener('click', () => {
-      store.setToast('🔔 Notifications: 0 Critical Alerts • All 8 Analyzers Active', 'info');
+  const notifDropdown = container.querySelector('#header-notif-dropdown');
+  const notifWrap = container.querySelector('#header-notif-wrap');
+  if (notifBtn && notifDropdown && notifWrap) {
+    notifBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      notifDropdown.classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => {
+      if (!notifWrap.contains(e.target)) {
+        notifDropdown.classList.remove('open');
+      }
+    });
+    container.querySelector('#btn-clear-notifications')?.addEventListener('click', () => {
+      store.clearNotifications();
+      const listBody = container.querySelector('#notif-list-body');
+      const countLbl = container.querySelector('#notif-count-label');
+      const dot = container.querySelector('#notif-badge-dot');
+      const clearBtn = container.querySelector('#btn-clear-notifications');
+      if (listBody) listBody.innerHTML = '<div style="padding:18px 12px;text-align:center;font-size:12.5px;color:var(--text-muted);">No notifications yet.</div>';
+      if (countLbl) countLbl.textContent = '0 total';
+      if (dot) dot.remove();
+      if (clearBtn) clearBtn.remove();
+      notifDropdown.classList.remove('open');
     });
   }
 

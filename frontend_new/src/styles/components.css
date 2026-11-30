@@ -2534,3 +2534,7 @@
 .ws-user-dropdown-danger:hover {
   background: rgba(244, 63, 94, 0.1);
 }
+
+.ws-notif-dropdown {
+  width: 300px;
+}

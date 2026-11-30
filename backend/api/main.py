@@ -5,8 +5,8 @@ import logging
 import os
 import backend.config.settings  # noqa: F401 — loads .env before reading env vars
 import sentry_sdk
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
@@ -15,6 +15,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from backend.core.database import init_db
 from backend.core.limiter import limiter
+from backend.core.validator import is_cloud_environment
 from backend.api.routes import scan_router, export_router, recon_router, rules_router
 from backend.api.routes.auth import router as auth_router
 from backend.api.routes.ai import router as ai_router
@@ -33,10 +34,15 @@ if SENTRY_DSN:
     except Exception as exc:
         logger.warning("Skipping invalid SENTRY_DSN: %s", exc)
 
+_cloud = is_cloud_environment()
+
 app = FastAPI(
     title="WebShield API",
     version="3.0",
     description="REST & WebSocket Gateway for WebShield Security Audit Platform",
+    docs_url=None if _cloud else "/docs",
+    redoc_url=None if _cloud else "/redoc",
+    openapi_url=None if _cloud else "/openapi.json",
 )
 
 app.state.limiter = limiter
@@ -44,6 +50,9 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+render_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
+if render_url and render_url not in extra_origins:
+    extra_origins.append(render_url)
 
 app.add_middleware(
     CORSMiddleware,
@@ -54,11 +63,36 @@ app.add_middleware(
         "http://127.0.0.1:8000",
         *extra_origins,
     ],
-    allow_origin_regex=r"https://.*\.(onrender\.com|up\.railway\.app)",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def security_hardening_middleware(request: Request, call_next):
+    """Enforce security headers, block dotfile probes, and harden responses."""
+    path_low = request.url.path.lower()
+    if path_low.startswith("/.") and not path_low.startswith("/.well-known/"):
+        return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob:; "
+        "connect-src 'self' ws: wss:; "
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    )
+    if is_cloud_environment() or request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 @app.on_event("startup")
@@ -71,6 +105,14 @@ def on_startup():
 def health_check():
     """Health check endpoint."""
     return {"status": "ok", "version": "3.0"}
+
+
+@app.get("/.well-known/security.txt", include_in_schema=False)
+def security_txt():
+    """RFC 9116 security contact disclosure."""
+    return PlainTextResponse(
+        "Contact: mailto:parmanandsahu2005@gmail.com\nPreferred-Languages: en, hi\n"
+    )
 
 
 app.include_router(scan_router)

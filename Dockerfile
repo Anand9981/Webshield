@@ -26,4 +26,4 @@ RUN mkdir -p /app/data /app/reports
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "uvicorn backend.api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uvicorn backend.api.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header"]

@@ -2,7 +2,9 @@
 WebShield — Main Scan Orchestrator
 Runs discovery, checks, dedupe, scoring, returns ScanResult.
 """
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Callable, Optional
 from backend.core.models import ScanConfig, ScanTarget, Finding, ScanResult
 from backend.core.http_client import HttpClient
@@ -46,12 +48,27 @@ def run_scan(config: ScanConfig,
                 if not config.cookie:
                     config.cookie = auth_cookie
 
-        # ===== Step 1: Discovery =====
+        # ===== Step 1: Baseline Fetch (Fast-Fail Reachability) =====
         if progress_callback:
-            progress_callback("discovery", 0, "Discovering endpoints...")
+            progress_callback("discovery", 2, "Connecting to target baseline...")
+
+        baseline_resp = client.get("/")
+        baseline_text = baseline_resp.text if baseline_resp else ""
+
+        if baseline_resp is None:
+            result.findings = []
+            result.duration = round(time.time() - start_time, 2)
+            result.total_requests = client.request_count
+            if progress_callback:
+                progress_callback("done", 100, "Target unreachable — 0 finding(s)")
+            return result
+
+        # ===== Step 2: Endpoint Discovery (redirect-aware, reuses baseline_resp) =====
+        if progress_callback:
+            progress_callback("discovery", 5, "Discovering endpoints & forms...")
 
         if config.crawl:
-            targets = discover_targets(config.url, client)
+            targets = discover_targets(config.url, client, initial_resp=baseline_resp)
         else:
             targets = [ScanTarget(
                 endpoint=config.url,
@@ -72,11 +89,11 @@ def run_scan(config: ScanConfig,
         if not has_base:
             targets.insert(0, base_target)
 
-        # ===== Step 1b: OpenAPI Ingestion & Auto-detection =====
+        # ===== Step 2b: OpenAPI Ingestion & Auto-detection =====
         openapi_spec = None
         if config.openapi_path:
             if progress_callback:
-                progress_callback("openapi", 6, "Loading OpenAPI specification...")
+                progress_callback("openapi", 8, "Loading OpenAPI specification...")
             try:
                 import json, os
                 if config.openapi_path.startswith(("http://", "https://")):
@@ -91,7 +108,7 @@ def run_scan(config: ScanConfig,
 
         elif config.api_auto_detect:
             if progress_callback:
-                progress_callback("openapi", 6, "Probing OpenAPI/Swagger documentation...")
+                progress_callback("openapi", 8, "Probing OpenAPI/Swagger documentation...")
             openapi_spec = detect_openapi(config.url, client)
 
         if openapi_spec:
@@ -99,21 +116,6 @@ def run_scan(config: ScanConfig,
             for at in api_targets:
                 if not any(t.endpoint == at.endpoint and t.method == at.method for t in targets):
                     targets.append(at)
-
-        # ===== Step 2: Baseline fetch =====
-        if progress_callback:
-            progress_callback("discovery", 10, "Fetching baseline...")
-
-        baseline_resp = client.get("/")
-        baseline_text = baseline_resp.text if baseline_resp else ""
-
-        if baseline_resp is None and all(t.source == "base" for t in targets):
-            result.findings = []
-            result.duration = round(time.time() - start_time, 2)
-            result.total_requests = client.request_count
-            if progress_callback:
-                progress_callback("done", 100, "Target unreachable — 0 finding(s)")
-            return result
 
         # ===== Step 3: Run checks =====
         all_findings: List[Finding] = []
@@ -137,33 +139,51 @@ def run_scan(config: ScanConfig,
                 all_findings.extend(jwt_findings)
 
         total_modules = len(enabled_checks) or 1
+        site_only_checks = {"SSL_TLS", "DNSRecon"}
+        completed_count = 0
+        progress_lock = threading.Lock()
 
-        for idx, check_name in enumerate(enabled_checks):
-            pct = 15 + int((idx / total_modules) * 80)
-            if progress_callback:
-                progress_callback(check_name, pct, f"Running {check_name} check...")
-
+        def _run_module(check_name: str) -> List[Finding]:
+            mod_findings: List[Finding] = []
             check_cls = AVAILABLE_CHECKS[check_name]
             if check_name == "IDOR":
                 check = check_cls(idor_profile=config.idor_profile)
                 try:
                     dummy_target = targets[0] if targets else ScanTarget(endpoint=config.url)
-                    target_findings = check.run(dummy_target, client, baseline_text, idor_profile=config.idor_profile)
-                    if target_findings:
-                        all_findings.extend(target_findings)
+                    res = check.run(dummy_target, client, baseline_text, idor_profile=config.idor_profile)
+                    if res:
+                        mod_findings.extend(res)
                 except Exception as e:
                     print(f"[!] IDOR error: {e}")
-                continue
+                return mod_findings
 
             check = check_cls()
-
-            for target in targets:
+            run_targets = targets[:1] if check_name in site_only_checks else targets
+            for target in run_targets:
                 try:
-                    target_findings = check.run(target, client, baseline_text)
-                    if target_findings:
-                        all_findings.extend(target_findings)
+                    res = check.run(target, client, baseline_text)
+                    if res:
+                        mod_findings.extend(res)
+                except RuntimeError as budget_err:
+                    print(f"[i] {check_name} stopped at request budget: {budget_err}")
+                    break
                 except Exception as e:
                     print(f"[!] {check_name} error on {target.endpoint}: {e}")
+            return mod_findings
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {pool.submit(_run_module, name): name for name in enabled_checks}
+            for fut in as_completed(futures):
+                name = futures[fut]
+                try:
+                    all_findings.extend(fut.result())
+                except Exception as e:
+                    print(f"[!] Module {name} failed: {e}")
+                with progress_lock:
+                    completed_count += 1
+                    pct = 15 + int((completed_count / total_modules) * 80)
+                    if progress_callback:
+                        progress_callback(name, pct, f"Completed {name} check ({completed_count}/{total_modules})")
 
         # ===== Step 4: Post-process =====
         if progress_callback:

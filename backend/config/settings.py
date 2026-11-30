@@ -49,11 +49,11 @@ def get_database_url() -> str:
 DATABASE_URL = get_database_url()
 
 # ============ HTTP CLIENT ============
-TIMEOUT = 5.0
-DELAY = 0.1
-MAX_REQUESTS = 100
+TIMEOUT = 6.0
+DELAY = 0.05
+MAX_REQUESTS = 500
 MAX_REDIRECTS = 5
-USER_AGENT = "WebShield-Scanner/1.0 (Authorized Security Assessment)"
+USER_AGENT = "Mozilla/5.0 (compatible; WebShield-Scanner/3.0; +https://webshield.local)"
 
 # ============ TARGET ============
 DEFAULT_URL = "http://127.0.0.1:5000"

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebShield Enterprise v3.0 — Deep Operational & Analysis Handbook</title>
+  <style>
+    :root {
+      --forest: #122C21;
+      --forest-mid: #2D6A4F;
+      --mint: #52B788;
+      --mint-soft: #E9F7EF;
+      --bg: #F5F7F6;
+      --card: #FFFFFF;
+      --text: #14231C;
+      --muted: #4E6358;
+      --border: #D9E4DD;
+      --crit: #E11D48;
+      --high: #EA580C;
+      --med: #CA8A04;
+      --low: #0284C7;
+      --info: #7C3AED;
+      --warn-bg: #FFF7ED;
+      --warn-border: #FB923C;
+      --danger-bg: #FFF1F2;
+      --danger-border: #F43F5E;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 24px 16px 70px;
+    }
+    .container { max-width: 1060px; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, #122C21 0%, #1F4B38 100%);
+      color: #fff;
+      padding: 34px 30px;
+      border-radius: 16px;
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .hero .eyebrow { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #88D8B0; font-weight: 700; }
+    .hero h1 { margin: 6px 0 8px; font-size: 26px; line-height: 1.25; }
+    .hero p { margin: 0; color: #D8F3DC; font-size: 14px; max-width: 680px; }
+    .print-btn {
+      background: #52B788; color: #0D2219; border: none; padding: 11px 20px;
+      border-radius: 999px; font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .print-btn:hover { background: #74C69D; }
+    .toc {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 18px; margin-bottom: 22px; display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .toc a {
+      text-decoration: none; color: var(--forest-mid); background: var(--mint-soft);
+      padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    }
+    .section {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px 26px; margin-bottom: 22px;
+    }
+    h2 {
+      margin: 0 0 14px; font-size: 19px; color: var(--forest);
+      border-bottom: 2px solid var(--mint); padding-bottom: 7px;
+    }
+    h3 { margin: 18px 0 8px; font-size: 15.5px; color: var(--forest-mid); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-top: 12px; }
+    .card-box {
+      background: #F8FBF9; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+    }
+    .card-box h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--forest); }
+    .card-box p, .card-box ul { margin: 0; font-size: 13px; color: var(--muted); }
+    .card-box ul { padding-left: 18px; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th { background: var(--forest); color: #fff; text-align: left; padding: 10px 12px; font-weight: 600; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:nth-child(even) td { background: #FAFDFB; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; }
+    .p-crit { background: var(--crit); }
+    .p-high { background: var(--high); }
+    .p-med { background: var(--med); }
+    .p-low { background: var(--low); }
+    .p-info { background: var(--info); }
+    .callout {
+      padding: 12px 15px; border-radius: 8px; font-size: 13.5px; margin-top: 12px;
+      border-left: 4px solid var(--forest-mid); background: var(--mint-soft);
+    }
+    .callout.warn { background: var(--warn-bg); border-left-color: var(--warn-border); }
+    .callout.danger { background: var(--danger-bg); border-left-color: var(--danger-border); }
+    code {
+      background: #EEF3F0; padding: 2px 6px; border-radius: 4px;
+      font-family: Consolas, monospace; font-size: 12px; color: var(--forest);
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .print-btn, .toc { display: none; }
+      .section { break-inside: avoid; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">WebShield Enterprise v3.0 • Complete Operational Handbook</div>
+        <h1>WebShield Deep Guide: Working, Buttons, Data Analysis &amp; "Ye Aaya To Kya?"</h1>
+        <p>Har ek screen, har ek input/button, scan ke baad aane wale har number/chart/error ka exact matlab, aur real-life me kya decision lena hai — sab kuch detail me.</p>
+      </div>
+      <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    </div>
+
+    <div class="toc">
+      <a href="#auth">1. Login, Roles &amp; Auth Gate</a>
+      <a href="#pages">2. Har Page &amp; Button ki Detail</a>
+      <a href="#scanform">3. Scan Form Inputs (Kya Daalne Se Kya Hoga)</a>
+      <a href="#ifthis">4. "Ye Aaya To Kya?" (Scores, Errors &amp; Scenarios)</a>
+      <a href="#analyzers">5. 15 Analyzers: Risk, Attack &amp; Exact Fix</a>
+      <a href="#inspector">6. Finding Analyse Karne Ka Tarika (Inspector)</a>
+      <a href="#verify">7. Fix Verification &amp; Exports</a>
+      <a href="#walkthrough">8. Live End-to-End Example</a>
+    </div>
+
+    <!-- 1. AUTH & ROLES -->
+    <div class="section" id="auth">
+      <h2>1. Login, Sign Up, Roles &amp; Auth Gate Kaise Kaam Karta Hai</h2>
+      <div class="grid-2">
+        <div class="card-box">
+          <h4>Pehli Baar Aane Par (Auth Gate)</h4>
+          <p>Jab tak aap login nahi karte, sidebar aur saare pages locked rehte hain (mobile pe side tap karne se bhi nahi khulenge). Pehle <b>Sign Up</b> tab se account banayein, tabhi <b>Sign In</b> kaam karega.</p>
+          <ul>
+            <li><b>Welcome Email:</b> Sign up hote hi Gmail SMTP se WebShield banner ke saath welcome mail aayega.</li>
+            <li><b>Password Security:</b> Aapka password plain text me save nahi hota — random salt ke saath <b>PBKDF2-HMAC-SHA256 (200,000 rounds)</b> hash me save hota hai.</li>
+            <li><b>Login Alert:</b> Jab bhi aap Sign In karenge, turant email par login time (IST) aur IP alert aayega.</li>
+          </ul>
+        </div>
+        <div class="card-box">
+          <h4>Admin vs Viewer Role &amp; Account Menu</h4>
+          <p>First registered user automatically <b>Admin</b> banta hai. Cloud Mode (<code>WEBSHIELD_CLOUD_MODE=1</code>) me naye public signups automatically <b>Viewer</b> bante hain.</p>
+          <ul>
+            <li><b>Admin kya kar sakta hai:</b> New Scan chalana, Scan Delete karna, Audit Logs dekhna, + saare read/export kaam.</li>
+            <li><b>Viewer kya kar sakta hai:</b> Dashboard, Ledger, Recon, Diff Compare, AI Fix, aur PDF/HTML/JSON/CSV Export dekh/download kar sakta hai — par Scan start ya Delete nahi kar sakta (<code>403 Forbidden</code> milega).</li>
+            <li><b>Profile Pill (Top-Right):</b> Click karne par <b>Switch Account</b>, <b>Add New Account</b>, aur <b>Logout</b> milta hai.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. PAGES & BUTTONS -->
+    <div class="section" id="pages">
+      <h2>2. Har Page &amp; Button ka Exact Kaam</h2>
+      <table>
+        <thead><tr><th>Jagah / Page</th><th>Elements &amp; Buttons</th><th>Click Karne Par Kya Hota Hai</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>Top Header Bar</b></td>
+            <td><code>Search (Ctrl+K)</code>, <code>Gateway Active</code>, <code>Bell 🔔</code>, <code>Profile ▼</code>, <code>+ New Scan</code></td>
+            <td><b>Search:</b> Active scan me bug/URL khojta hai; click karne par seedha Ledger me us bug ko khol deta hai. <b>Gateway Dot:</b> Green = backend (port 8000) zinda hai; Red = backend band hai. <b>+ New Scan:</b> Kisi bhi page se quick scan modal kholta hai.</td>
+          </tr>
+          <tr>
+            <td><b>Dashboard (<code>#/overview</code>)</b></td>
+            <td><code>Posture Banner</code>, <code>5 KPI Cards</code>, <code>2 Charts</code>, <code>Remediation Queue</code></td>
+            <td>Latest loaded scan ka summary dikhata hai. <b>Run Quick Audit</b> scan modal kholta hai; <b>View All Findings</b> Ledger par le jata hai; <b>Remediation Queue</b> me top 6 sabse khatarnak bugs par click karke seedha fix padh sakte hain.</td>
+          </tr>
+          <tr>
+            <td><b>Threat Monitor (<code>#/threats</code>)</b></td>
+            <td>Live Severity Feed &amp; Analyzer Matrix</td>
+            <td>Active scan chalte waqt ya complete hone par live severity distribution aur kis analyzer ne kitne bugs pakde wo dikhata hai.</td>
+          </tr>
+          <tr>
+            <td><b>Scan &amp; Analyze (<code>#/scan</code>)</b></td>
+            <td>Full Scan Form + Progress Panel + CLI Preview</td>
+            <td>Detailed scan chalane ke liye. Niche Section 3 me har field ka matlab diya hai. Scan start hone par side/bottom me live WebSocket progress bar aur per-check status dikhta hai.</td>
+          </tr>
+          <tr>
+            <td><b>Vulnerability Ledger (<code>#/ledger</code>)</b></td>
+            <td><code>Severity/Category/Search</code> Filters + Table/Cards</td>
+            <td>Saare bugs ki complete list. Kisi bhi bug par click karne par right side (mobile par full-screen) <b>Detail Inspector</b> khulta hai.</td>
+          </tr>
+          <tr>
+            <td><b>Fix Verification (<code>#/verify</code>)</b></td>
+            <td><code>Scan A</code>, <code>Scan B</code>, <code>Compare</code>, <code>Download Certificate</code></td>
+            <td>Purane scan (A) aur naye scan (B) ko compare karke Resolved, Persistent, aur Regressions dikhata hai + HTML Fix Certificate download karta hai.</td>
+          </tr>
+          <tr>
+            <td><b>Recon &amp; Surface (<code>#/recon</code>)</b></td>
+            <td>Target URL input + <code>Run Recon</code></td>
+            <td>Bina vulnerability payload bheje website ka Web Server (Nginx/Flask/Apache), Language, Framework, WAF/CDN, aur saare discovered routes/forms/JS API endpoints dikhata hai.</td>
+          </tr>
+          <tr>
+            <td><b>Audit History (<code>#/history</code>)</b></td>
+            <td><code>Load 📂</code>, <code>Ledger 📋</code>, <code>Delete 🗑️</code>, <code>Export PDF/HTML/JSON/CSV</code></td>
+            <td>Database me saved saare purane scans dikhata hai. <b>Load</b> se wo scan Dashboard me load ho jata hai; <b>Export</b> buttons se report download hoti hai.</td>
+          </tr>
+          <tr>
+            <td><b>Settings (<code>#/settings</code>)</b></td>
+            <td><code>Theme (Light/Dark/Auto)</code>, <code>Font Size</code>, <code>Test Connection</code></td>
+            <td>UI appearance badalta hai aur <code>Test Connection</code> backend <code>/api/health</code> check karke latency batata hai.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 3. SCAN FORM INPUTS -->
+    <div class="section" id="scanform">
+      <h2>3. Scan &amp; Analyze Form: Kis Field Me Kya Daalein?</h2>
+      <table>
+        <thead><tr><th>Field</th><th>Kya Daalna Hai</th><th>Iska Effect Kya Hoga</th></tr></thead>
+        <tbody>
+          <tr><td><b>Target URL</b></td><td>e.g. <code>http://testphp.vulnweb.com</code></td><td>Isi website par audit chalega. Cloud/Allowlist mode me sirf <code>ALLOWED_TARGETS</code> wale domains hi allow honge.</td></tr>
+          <tr><td><b>Query Params</b></td><td>e.g. <code>id=1&amp;q=test</code></td><td>Scanner in parameters me XSS, SQLi, Open Redirect, LFI, aur SSRF payloads inject karke check karega.</td></tr>
+          <tr><td><b>Session Cookie (Advanced)</b></td><td>e.g. <code>session=abc123</code></td><td>Agar website login ke baad wale pages par test karni ho (jaise CSRF/IDOR), to logged-in cookie yahan paste karein.</td></tr>
+          <tr><td><b>Crawl Site Toggle</b></td><td>ON / OFF</td><td><b>ON:</b> Website ke internal links &amp; forms dhoondh kar sab par scan chalayega (thoda zyada time). <b>OFF:</b> Sirf diye gaye URL par fast scan.</td></tr>
+          <tr><td><b>Delay &amp; Timeout</b></td><td>e.g. Delay <code>0.1s</code>, Timeout <code>5s</code></td><td>Delay har request ke beech gap rakhta hai taaki target server overload na ho. Slow site par Timeout <code>8-10s</code> badha sakte hain.</td></tr>
+          <tr><td><b>15 Checkboxes</b></td><td>Headers, XSS, SQLi, etc.</td><td>Sirf wahi checks run honge jo ticked hain. Fast check ke liye sirf 2-3 select karein; full audit ke liye sab ON rakhein.</td></tr>
+          <tr><td><b>CLI Command Preview</b></td><td>Auto-generated command</td><td>Wahi command jo aap GitHub Actions ya terminal me <code>python backend/scanner.py ...</code> ke through chala sakte hain.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 4. IF THIS THEN WHAT -->
+    <div class="section" id="ifthis">
+      <h2>4. "Ye Aaya To Kya, Aur Wo Aaya To Kya Hoga?" (Real Scenarios)</h2>
+
+      <h3>A. Scan Result Scenarios</h3>
+      <div class="grid-2">
+        <div class="card-box">
+          <h4>Scenario 1: Score 90–100 (Grade A)</h4>
+          <p><b>Matlab:</b> Website strongly hardened hai. Koi Critical/High bug nahi mila.<br/><b>Kya Karein:</b> Audit History se <b>PDF Report</b> ya Fix Verification se <b>HTML Certificate</b> download karke deploy/submit kar dein.</p>
+        </div>
+        <div class="card-box">
+          <h4>Scenario 2: Score 55–89 (Grade B / C)</h4>
+          <p><b>Matlab:</b> Website functional hai par security headers (CSP, HSTS), cookie flags, ya CSRF tokens missing hain.<br/><b>Kya Karein:</b> Ledger me Medium findings kholein, AI Fix se middleware code lein aur server config me add karein.</p>
+        </div>
+        <div class="card-box">
+          <h4>Scenario 3: Score 0–54 (Grade D / F)</h4>
+          <p><b>Matlab:</b> Serious vulnerabilities (SQLi, XSS, Exposed <code>.env</code>, SSRF, Open CORS) mili hain. Attacker database ya user sessions chura sakta hai.<br/><b>Kya Karein:</b> Production par deploy <b>MAT KAREIN</b>. Pehle Critical/High bugs fix karke rescan karein.</p>
+        </div>
+        <div class="card-box">
+          <h4>Scenario 4: 0 Findings Aaye</h4>
+          <p><b>Matlab:</b> Ya to site sach me 100% secure hai, YA aapne <code>Crawl = OFF</code> rakha tha aur sirf homepage scan hua.<br/><b>Kya Karein:</b> <code>Crawl = ON</code> aur <code>Params</code> (e.g. <code>id=1&amp;q=test</code>) daal kar ek baar dubara verify karein.</p>
+        </div>
+      </div>
+
+      <h3>B. Errors &amp; Status Codes Scenarios (Agar Error Aaye To Kya Karein)</h3>
+      <table>
+        <thead><tr><th>Error / Message</th><th>Kyun Aaya</th><th>Solution (Kya Karein)</th></tr></thead>
+        <tbody>
+          <tr><td><code>403: Target URL is not in ALLOWED_TARGETS</code></td><td>Aapne aisa domain daala jo <code>.env</code> ke <code>ALLOWED_TARGETS</code> list me nahi hai.</td><td>Ya to legal test target (<code>testphp.vulnweb.com</code>, <code>demo.testfire.net</code>) scan karein, ya authorized domain ko <code>.env</code> me <code>ALLOWED_TARGETS</code> me add karein.</td></tr>
+          <tr><td><code>403: Insufficient permissions (Viewer)</code></td><td>Aapka account <code>Viewer</code> role me hai, aur aapne Scan start ya Delete dabaya.</td><td>Admin account se Sign In karein. Sirf Admin hi scan chala/delete kar sakta hai.</td></tr>
+          <tr><td><code>401: Unauthorized / Invalid Token</code></td><td>15-minute JWT token expire ho gaya ya aap logged out hain.</td><td>Normal case me app auto-refresh kar leti hai; agar na ho to dubara Sign In karein.</td></tr>
+          <tr><td><code>429: Rate limit exceeded</code></td><td>1 minute me 5 se zyada scans trigger kiye (<code>slowapi</code> DDoS protection).</td><td>60 seconds wait karein, phir scan chalayein.</td></tr>
+          <tr><td><code>Target unreachable (&lt;2s fast-fail)</code></td><td>Target server band hai, galat port hai, ya target site down hai.</td><td>Check karein ki URL sahi hai aur target server chal raha hai.</td></tr>
+          <tr><td><code>Gateway Offline (Red dot)</code></td><td>Backend FastAPI server (port 8000) band hai.</td><td>Backend server start karein (<code>uvicorn backend.api.main:app --port 8000</code>).</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 5. 15 ANALYZERS -->
+    <div class="section" id="analyzers">
+      <h2>5. 15 Analyzers: Bug Pakda Gaya To Asal Nuksan &amp; Exact Fix</h2>
+      <table>
+        <thead><tr><th>Analyzer</th><th>Kya Bug Milta Hai</th><th>Fix Na Karein To Kya Hoga</th><th>Fix Kaise Karein</th></tr></thead>
+        <tbody>
+          <tr><td><code>Headers</code></td><td>Missing HSTS, CSP, X-Frame-Options, nosniff</td><td>Clickjacking (iframe me fake login), MIME sniffing, ya HTTP downgrade attack ho sakta hai.</td><td>Web server / FastAPI middleware me security headers add karein.</td></tr>
+          <tr><td><code>Cookies</code></td><td>Missing <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code></td><td>XSS se JavaScript <code>document.cookie</code> chura sakta hai ya CSRF attack ho sakta hai.</td><td>Cookie set karte waqt <code>httponly=True, secure=True, samesite="Lax"</code> lagayein.</td></tr>
+          <tr><td><code>XSS</code></td><td>Reflected Script / HTML injection</td><td>Attacker malicious link bhej kar user ka session/token chura sakta hai.</td><td>HTML output ko escape/encode karein aur strong CSP lagayein.</td></tr>
+          <tr><td><code>SQLi</code></td><td>Database error signature leak</td><td>Attacker poora database dump, modify, ya login bypass kar sakta hai.</td><td>String concatenation band karein; hamesha Parameterized Queries / ORM use karein.</td></tr>
+          <tr><td><code>InfoDisclosure</code></td><td>Exposed <code>/.env</code>, <code>/.git</code>, debug tracebacks</td><td>API keys, DB passwords, aur source code public ho jata hai.</td><td>Dotfiles block karein aur production me <code>DEBUG=False</code> rakhein.</td></tr>
+          <tr><td><code>CSRF</code></td><td>POST form me anti-CSRF token missing</td><td>Dusri malicious site user ke browser se bina pooche password/email change request bhej sakti hai.</td><td>Har state-changing form/request par CSRF token verify karein.</td></tr>
+          <tr><td><code>OpenRedirect</code></td><td>Unvalidated <code>?next=</code> / <code>?redirect=</code></td><td>Phishing: user trusted domain par click karega aur fake login site par chala jayega.</td><td>Redirect URLs ko relative paths ya allowlisted domains tak restrict karein.</td></tr>
+          <tr><td><code>CORS</code></td><td><code>ACAO: *</code> with credentials / reflected Origin</td><td>Koi bhi unknown website user ke browser se aapki private API ka data padh sakti hai.</td><td><code>ALLOWED_ORIGINS</code> me sirf apne trusted frontend domains rakhein.</td></tr>
+          <tr><td><code>SSL_TLS</code></td><td>Plain HTTP ya weak TLS / expired cert</td><td>Public Wi-Fi par traffic aur passwords sniff (read) kiye ja sakte hain.</td><td>HTTPS enforce karein aur TLS 1.2/1.3 use karein.</td></tr>
+          <tr><td><code>LFI</code></td><td>Path traversal (<code>../../etc/passwd</code>)</td><td>Attacker server ki sensitive config files padh sakta hai.</td><td>User input ko seedha file path me na lagayein; basename/allowlist check lagayein.</td></tr>
+          <tr><td><code>SSRF</code></td><td>Server user-supplied URL fetch kar raha hai</td><td>Attacker cloud metadata (AWS/GCP keys) ya internal localhost services scan kar sakta hai.</td><td>Private/loopback/metadata IPs block karein aur URL allowlist lagayein.</td></tr>
+          <tr><td><code>DNSRecon</code></td><td>Missing <code>security.txt</code> / DNS hints</td><td>Security researchers ko vulnerability report karne ka official contact nahi milta.</td><td><code>/.well-known/security.txt</code> file host karein.</td></tr>
+          <tr><td><code>IDOR</code></td><td>User A, User B ka <code>/user/2</code> data dekh sakta hai</td><td>Koi bhi logged-in user dusre users ka private data dekh ya badal sakta hai.</td><td>Har endpoint par check karein ki requested resource usi logged-in user ka hai.</td></tr>
+          <tr><td><code>APIFuzz</code></td><td>OpenAPI bugs &amp; JWT <code>alg=none</code> / no <code>exp</code></td><td>Attacker bina signature ke fake Admin JWT token bana sakta hai.</td><td>JWT algorithms whitelist (<code>["HS256"]</code>) aur strict expiry enforce karein.</td></tr>
+          <tr><td><code>CustomRules</code></td><td>YAML pattern match (e.g. Django Debug)</td><td>Aapke custom framework/company-specific secrets ya debug pages expose ho rahe hain.</td><td>Matched YAML rule ke hisaab se config/endpoint disable karein.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 6. DETAIL INSPECTOR -->
+    <div class="section" id="inspector">
+      <h2>6. Detail Inspector: Ek Bug Ko Open Karke Kaise Padhein</h2>
+      <p><b>Vulnerability Ledger</b> me kisi bhi finding par click karne par Inspector Drawer khulta hai. Isko padhne ka sahi order:</p>
+      <ol>
+        <li><b>Upar Badges Dekhein:</b> Severity (e.g. <span class="pill p-high">High</span>) + Confidence (<code>High</code>) + Exact <b>Endpoint</b> (<code>/search</code>) aur <b>Parameter</b> (<code>q</code>).</li>
+        <li><b>Evidence Tab:</b> Yahan exact proof likha hota hai — jaise scanner ne <code>Payload</code> bheja aur response me kya mila. Isse confirm hota hai ki bug false-positive nahi hai.</li>
+        <li><b>Remediation &amp; AI Fix Tab:</b> Static fix steps ke niche <b>"Explain &amp; Fix with AI"</b> button dabane par Google Gemini aapke tech stack (Python/FastAPI/Flask/Node) ke hisaab se copy-paste ready patch code generate karta hai.</li>
+        <li><b>Raw JSON Tab &amp; Export:</b> Jira/GitHub issue banane ke liye raw JSON copy karein ya <b>Export this finding</b> dabayein.</li>
+      </ol>
+    </div>
+
+    <!-- 7. FIX VERIFICATION -->
+    <div class="section" id="verify">
+      <h2>7. Fix Verification (<code>#/verify</code>) &amp; Reports Kaise Samjhein</h2>
+      <div class="callout">
+        <b>Golden Workflow:</b> Scan 1 (Before Fix) ➔ Code me fix lagayein ➔ Scan 2 (After Fix) ➔ <code>Fix Verification</code> page par Scan 1 vs Scan 2 compare karein.
+      </div>
+      <table>
+        <thead><tr><th>Tab / Metric</th><th>Iska Kya Matlab Hai</th><th>Ideal Value</th></tr></thead>
+        <tbody>
+          <tr><td><b>Posture Delta</b></td><td>Scan A se Scan B me score kitna badha ya ghata (e.g. <code>+32 pts</code>, Grade D ➔ Grade A).</td><td>Positive (<code>+</code>)</td></tr>
+          <tr><td><b>✓ Resolved</b></td><td>Wo bugs jo Scan A me the par aapke fix ke baad Scan B me khatam ho gaye.</td><td>Jitne fix kiye utne sab yahan aane chahiye</td></tr>
+          <tr><td><b>⚠ Persistent</b></td><td>Wo bugs jo Scan A me bhi the aur Scan B me abhi bhi maujood hain (fix kaam nahi kiya ya bacha hai).</td><td><code>0</code> (ya next batch me fix karein)</td></tr>
+          <tr><td><b>🚨 Regressions</b></td><td>Naye bugs jo Scan A me nahi the par Scan B me aa gaye!</td><td>Hamesha <code>0</code> hona chahiye</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 8. LIVE WALKTHROUGH -->
+    <div class="section" id="walkthrough">
+      <h2>8. Live Example: Maan Lo Aapne <code>testphp.vulnweb.com</code> Scan Kiya</h2>
+      <ol>
+        <li><b>Step 1:</b> Scan complete hua -> Dashboard par aaya <b>Score 42/100 (Grade D)</b>, Total Findings: <b>8</b> (2 High, 4 Medium, 2 Low).</li>
+        <li><b>Step 2:</b> Aap <b>Vulnerability Ledger</b> kholte hain aur Severity filter ko <b>High</b> par set karte hain.</li>
+        <li><b>Step 3:</b> Pehla bug dikhta hai: <code>Reflected XSS on /search.php (param: searchFor)</code>. Click karne par <b>Evidence</b> me dikhta hai ki aapka canary payload bina HTML encoding ke page par print hua.</li>
+        <li><b>Step 4:</b> Aap <b>Remediation</b> tab me <b>Explain &amp; Fix with AI</b> dabate hain -> AI batata hai output ko escape karo + <code>Content-Security-Policy</code> header lagao.</li>
+        <li><b>Step 5:</b> Code me fix karne ke baad aap dubara scan chalate hain -> naya score aata hai <b>88/100 (Grade B)</b>.</li>
+        <li><b>Step 6:</b> <b>Fix Verification</b> par jakar dono scans compare karte hain -> <code>Reflected XSS</code> <b>Resolved</b> tab me aa gaya aur <b>Regressions: 0</b>! Ab aap <b>Download Certificate (HTML)</b> aur <b>PDF Executive Report</b> save kar lete hain.</li>
+      </ol>
+      <div class="callout warn">
+        <b>Quick Tip:</b> Agar kisi bhi waqt local website na khule to check karein ki Backend (<code>http://127.0.0.1:8000/api/health</code>) aur Frontend (<code>http://localhost:5173</code>) dono running hain.
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -180,7 +180,7 @@ def _create_db_engine():
         )
     return create_engine(
         DATABASE_URL,
-        pool_pre_ping=True,
+        pool_recycle=300,
         pool_size=5,
         max_overflow=10,
         future=True,

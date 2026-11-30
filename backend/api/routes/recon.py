@@ -24,7 +24,7 @@ def get_fingerprint(
     """
     try:
         clean_url = validate_url(url)
-        enforce_safety(clean_url)
+        enforce_safety(clean_url, allow_remote=True)
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not is_target_allowed(clean_url):
@@ -53,7 +53,7 @@ def get_surface_map(
     """
     try:
         clean_url = validate_url(url)
-        enforce_safety(clean_url)
+        enforce_safety(clean_url, allow_remote=True)
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not is_target_allowed(clean_url):

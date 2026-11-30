@@ -210,16 +210,29 @@ export function renderHistory(container, queryParams = {}) {
         },
         onBulkExport: () => {
           const selectedScans = allScans.filter(s => checkedIds.has(s.scan_id));
-          const blob = new Blob([JSON.stringify(selectedScans, null, 2)], { type: 'application/json' });
+          const asCsv = confirm('Click OK to export as CSV, or Cancel to export as JSON.');
+          let content, mime, ext;
+          if (asCsv) {
+            const cols = ['scan_id', 'target_url', 'started_at', 'duration', 'total_findings', 'score', 'grade', 'status'];
+            const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            content = [cols.join(','), ...selectedScans.map(s => cols.map(c => esc(s[c])).join(','))].join('\n');
+            mime = 'text/csv;charset=utf-8;';
+            ext = 'csv';
+          } else {
+            content = JSON.stringify(selectedScans, null, 2);
+            mime = 'application/json';
+            ext = 'json';
+          }
+          const blob = new Blob([content], { type: mime });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `webshield-history-summary-${Date.now()}.json`;
+          a.download = `webshield-history-summary-${Date.now()}.${ext}`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
-          toast.success(`Exported ${selectedScans.length} scan summaries`);
+          toast.success(`Exported ${selectedScans.length} scan summaries as ${ext.toUpperCase()}`);
         },
       },
       { page: 1, pageSize: 10 },

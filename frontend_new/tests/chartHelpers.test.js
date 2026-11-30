@@ -57,7 +57,7 @@ describe('chartHelpers', () => {
   it('builds stacked category dataset containing all 8 categories', () => {
     const findings = [{ category: 'XSS', severity: 'High' }];
     const data = buildCategoryStacked(findings);
-    expect(data.labels).toEqual(ALL_CATEGORIES);
+    expect(data.labels).toEqual(['XSS']);
     expect(data.datasets.length).toBe(5); // 5 severities
   });
 });

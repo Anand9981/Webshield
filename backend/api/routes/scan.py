@@ -128,7 +128,7 @@ async def trigger_scan(
     request: Request,
     response: Response,
     background_tasks: BackgroundTasks,
-    current_user: Dict[str, Any] = Depends(require_role("Admin")),
+    current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Validate target URL, queue scan in background (202 Accepted) or run sync if async_mode=False."""
     try:
@@ -322,9 +322,9 @@ def get_scan_detail(
 def remove_scan(
     scan_id: int,
     request: Request,
-    current_user: Dict[str, Any] = Depends(require_role("Admin")),
+    current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    """Delete a scan and its associated findings (Admin only, audited)."""
+    """Delete a scan and its associated findings (audited)."""
     try:
         meta = get_scan(scan_id)
         deleted = delete_scan(scan_id)

@@ -76,17 +76,11 @@ def _issue_tokens(user: dict) -> dict:
 
 @router.post("/register")
 def register_user(req: RegisterRequest, request: Request, background_tasks: BackgroundTasks):
-    """Register a new operator with role (Admin or Viewer) and return JWT tokens."""
+    """Register a new operator and return JWT tokens."""
     name = req.name.strip() or "Operator"
     email = req.email.strip().lower()
     password = req.password
-    role = req.role.strip().title()
-    if count_users() == 0:
-        role = "Admin"
-    elif is_cloud_environment():
-        role = "Viewer"
-    elif role not in ("Admin", "Viewer"):
-        role = "Viewer"
+    role = "Operator"
 
     if not email or not password:
         raise HTTPException(status_code=400, detail="Email and password are required.")
@@ -174,8 +168,8 @@ def get_me(current_user: dict = Depends(get_current_user)):
 
 
 @router.get("/audit-logs")
-def get_audit_logs(current_user: dict = Depends(require_role("Admin"))):
-    """List recent security audit logs (Admin only)."""
+def get_audit_logs(current_user: dict = Depends(get_current_user)):
+    """List recent security audit logs."""
     return list_audit_logs(limit=100)
 
 

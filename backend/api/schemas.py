@@ -32,7 +32,7 @@ class ScanRequest(BaseModel):
     timeout: float = Field(default=5.0, ge=1.0, le=30.0)
     crawl: bool = True
     insecure: bool = False
-    allow_remote: bool = False
+    allow_remote: bool = True
     auth_profile: Optional[AuthProfileSchema] = None
     idor_profile: Optional[IDORProfileSchema] = None
     openapi_path: Optional[str] = None

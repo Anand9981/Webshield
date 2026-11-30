@@ -17,10 +17,11 @@ export function renderChartsPanel(container, findings = []) {
   const posture = computePostureScore(findings);
   const totalFindings = findings.length;
 
-  // Severity counts for legend
+  // Severity counts for legend (case-insensitive)
   const sevCounts = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 };
   findings.forEach(f => {
-    const s = f.severity || 'Info';
+    const raw = String(f.severity || 'Info').trim();
+    const s = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
     if (sevCounts[s] !== undefined) sevCounts[s]++;
   });
 
@@ -114,6 +115,8 @@ export function renderChartsPanel(container, findings = []) {
       type: 'doughnut',
       data: donutData,
       options: {
+        indexAxis: 'y',
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         cutout: '76%',
@@ -142,6 +145,8 @@ export function renderChartsPanel(container, findings = []) {
       type: 'bar',
       data: barData,
       options: {
+        indexAxis: 'y',
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         plugins: {

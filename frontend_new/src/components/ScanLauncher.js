@@ -104,7 +104,8 @@ export function renderQuickScanBar(container, onComplete = null) {
     executeLiveAuditEngine({
       url: targetUrl,
       crawl: true,
-      checks_enabled: ['Headers', 'Cookies', 'XSS', 'SQLi', 'InfoDisclosure', 'CSRF', 'OpenRedirect', 'CORS'],
+      allow_remote: true,
+      checks_enabled: ['Headers', 'Cookies', 'XSS', 'SQLi', 'InfoDisclosure', 'CSRF', 'OpenRedirect', 'CORS', 'SSL_TLS', 'LFI', 'SSRF', 'DNSRecon'],
       btn,
       drawer,
       fill,
@@ -132,6 +133,10 @@ export function renderScanLauncher(container, onComplete = null) {
     { id: 'CSRF', label: 'CSRF Protection', default: true },
     { id: 'OpenRedirect', label: 'Open Redirect Checking', default: true },
     { id: 'CORS', label: 'CORS Misconfiguration', default: true },
+    { id: 'SSL_TLS', label: 'SSL / TLS Posture', default: true },
+    { id: 'LFI', label: 'Path Traversal (LFI)', default: true },
+    { id: 'SSRF', label: 'SSRF Probing', default: true },
+    { id: 'DNSRecon', label: 'DNS & security.txt', default: true },
   ];
 
   container.innerHTML = `
@@ -385,34 +390,39 @@ async function executeLiveAuditEngine({
       url,
       crawl,
       params,
+      allow_remote: true,
       checks_enabled,
     });
+
+    // Poll until background scan completes
+    let fullDetail = scanResponse;
+    if (scanResponse?.scan_id) {
+      const deadline = Date.now() + 90000;
+      while (Date.now() < deadline) {
+        fullDetail = await api.getScan(scanResponse.scan_id);
+        if (fullDetail.status === 'completed' || fullDetail.status === 'failed') {
+          break;
+        }
+        statusText.textContent = `Scanning ${url} (${fullDetail.status || 'running'})...`;
+        await new Promise(r => setTimeout(r, 800));
+      }
+    }
 
     scanFinished = true;
     clearInterval(stageTimer);
 
-    // Run stage 4 & 5 to completion
-    setStage(3);
-    await new Promise(r => setTimeout(r, 450));
-    setStage(4);
-
-    fill.style.width = '100%';
-    pctText.textContent = '100%';
-    statusText.textContent = `✅ Audit Complete! Target ${url} thoroughly analyzed.`;
-
-    // Fetch full scan report
-    let fullDetail = scanResponse;
-    if (scanResponse?.scan_id) {
-      try {
-        fullDetail = await api.getScan(scanResponse.scan_id);
-      } catch (e) {
-        fullDetail = scanResponse;
-      }
+    if (fullDetail.status === 'failed') {
+      throw new Error('Scan failed on backend worker.');
     }
 
-    // Update global application store
+    setStage(4);
+    fill.style.width = '100%';
+    pctText.textContent = '100%';
+    statusText.textContent = `✅ Audit Complete! ${fullDetail.findings?.length || 0} finding(s) on ${url}`;
+
+    // Update global application store with REAL scan data
     store.setState({ activeScan: fullDetail });
-    toast.success(`Audit Finished! ${fullDetail.findings?.length || 0} findings recorded.`);
+    toast.success(`Audit Finished! ${fullDetail.findings?.length || 0} real findings recorded.`);
 
     if (onComplete) {
       onComplete(fullDetail);
@@ -420,49 +430,10 @@ async function executeLiveAuditEngine({
   } catch (err) {
     scanFinished = true;
     clearInterval(stageTimer);
-
-    // Fallback simulated baseline if gateway isn't responding
-    console.warn('[ScanLauncher] Gateway offline or mock mode:', err.message);
-    setStage(4);
-    fill.style.width = '100%';
-    pctText.textContent = '100%';
-    statusText.textContent = `Audit completed (Simulated Engine) for ${url}`;
-
-    const mockScan = {
-      scan_id: Date.now(),
-      target_url: url,
-      started_at: new Date().toISOString(),
-      duration: 1.45,
-      total_requests: 24,
-      counts: { critical: 0, high: 1, medium: 2, low: 0, info: 0 },
-      findings: [
-        {
-          id: 'mock-1',
-          title: 'Missing Content-Security-Policy (CSP) Header',
-          severity: 'medium',
-          analyzer: 'Headers',
-          cve: 'CWE-1021',
-          evidence: 'HTTP/1.1 200 OK without CSP',
-          remediation: 'Implement a strict Content-Security-Policy header.',
-        },
-        {
-          id: 'mock-2',
-          title: 'Strict-Transport-Security (HSTS) Not Configured',
-          severity: 'medium',
-          analyzer: 'Headers',
-          cve: 'CWE-319',
-          evidence: 'Endpoint allows plain HTTP downgrades',
-          remediation: 'Set Strict-Transport-Security: max-age=31536000; includeSubDomains',
-        },
-      ],
-    };
-
-    store.setState({ activeScan: mockScan });
-    toast.success(`Audit complete for ${url}`);
-
-    if (onComplete) {
-      onComplete(mockScan);
-    }
+    fill.style.width = '0%';
+    pctText.textContent = 'Error';
+    statusText.textContent = `❌ ${err.message || 'Scan failed'}`;
+    toast.error(err.message || 'Scan failed');
   } finally {
     btn.disabled = false;
     btn.innerHTML = originalBtnHTML;

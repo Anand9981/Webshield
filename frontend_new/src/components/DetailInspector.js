@@ -144,6 +144,24 @@ export function renderDetailInspector(container, finding = null, onClose = null)
 
             <div id="ai-fix-result" style="display: none; margin-bottom: 16px;"></div>
 
+            <!-- Interactive Ask AI Q&A -->
+            <div style="margin-bottom: 16px; padding: 12px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--bg-subtle);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                <span style="font-size: 12px; font-weight: 700; color: var(--text-primary);">💬 AI Security Mentor</span>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-outline ai-chip-btn" data-q="Explain this vulnerability in simple terms with a real-world attack example." style="font-size: 11px; padding: 4px 9px;">🔍 Explain Simply</button>
+                  <button type="button" id="ai-why-safe-btn" class="btn btn-outline" style="font-size: 11px; padding: 4px 9px;">🛡️ Why Fix &amp; Safe?</button>
+                  <button type="button" class="btn btn-outline ai-chip-btn" data-q="What exact next step should I take right now to fix and verify this?" style="font-size: 11px; padding: 4px 9px;">🎯 Next Step?</button>
+                  <button type="button" class="btn btn-outline ai-chip-btn" data-q="Should I prioritize this first or after other issues? What is the real impact?" style="font-size: 11px; padding: 4px 9px;">⚡ Priority?</button>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <input type="text" id="ai-ask-input" class="input" placeholder="e.g. Isse kya nuksan ho sakta hai?" style="flex: 1; min-height: 38px; font-size: 12.5px;" />
+                <button type="button" id="ai-ask-btn" class="btn btn-primary" style="min-height: 38px; padding: 0 14px; font-size: 12px;">Ask</button>
+              </div>
+              <div id="ai-ask-result" style="display: none; margin-top: 10px; font-size: 12.5px; color: var(--text-primary); line-height: 1.5;"></div>
+            </div>
+
             <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px;">
               Defensive Implementation Example
             </label>
@@ -295,6 +313,57 @@ response.headers['Content-Security-Policy'] = "default-src 'self'"</code></pre>
         aiFixBtn.disabled = false;
         aiFixBtn.innerHTML = '✨ Explain &amp; Fix with AI';
       }
+    });
+  }
+
+  // Ask AI Q&A handlers
+  const aiAskInput = container.querySelector('#ai-ask-input');
+  const aiAskBtn = container.querySelector('#ai-ask-btn');
+  const aiWhyBtn = container.querySelector('#ai-why-safe-btn');
+  const aiAskResult = container.querySelector('#ai-ask-result');
+
+  async function runAskAI(questionText) {
+    if (!aiAskResult) return;
+    aiAskResult.style.display = 'block';
+    aiAskResult.innerHTML = '<span style="color: var(--text-muted);">Thinking...</span>';
+    if (aiAskBtn) aiAskBtn.disabled = true;
+    if (aiWhyBtn) aiWhyBtn.disabled = true;
+    try {
+      const res = await api.aiAsk({ finding, question: questionText });
+      const formatted = escapeHtml(res.answer || '')
+        .replace(/`([^`]+)`/g, '<code style="background:var(--bg-subtle);padding:1px 5px;border-radius:4px;font-size:11.5px;">$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br/>');
+      aiAskResult.innerHTML = `
+        <div style="padding: 12px 14px; border-radius: 8px; background: var(--bg-surface); border: 1px solid var(--border-soft); line-height: 1.65;">
+          <div style="font-size: 10px; font-weight: 700; color: var(--mint-500); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;">${escapeHtml(res.source || 'AI')}</div>
+          <div>${formatted}</div>
+        </div>
+      `;
+    } catch (err) {
+      aiAskResult.innerHTML = `<span style="color: var(--sev-critical);">Failed: ${escapeHtml(err.message)}</span>`;
+    } finally {
+      if (aiAskBtn) aiAskBtn.disabled = false;
+      if (aiWhyBtn) aiWhyBtn.disabled = false;
+    }
+  }
+
+  if (aiWhyBtn) {
+    aiWhyBtn.addEventListener('click', () => {
+      runAskAI('Why should I fix this vulnerability and how does the fix keep my application safe?');
+    });
+  }
+  container.querySelectorAll('.ai-chip-btn').forEach((chip) => {
+    chip.addEventListener('click', () => runAskAI(chip.dataset.q));
+  });
+  if (aiAskBtn && aiAskInput) {
+    aiAskBtn.addEventListener('click', () => {
+      const q = aiAskInput.value.trim();
+      if (!q) { toast.warning('Type a question first'); return; }
+      runAskAI(q);
+    });
+    aiAskInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') aiAskBtn.click();
     });
   }
 }

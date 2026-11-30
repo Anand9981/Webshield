@@ -67,6 +67,7 @@ export function renderOverview(container) {
 
     container.innerHTML = `
       <div id="overview-posture-mount"></div>
+      <div id="overview-ai-advisor-mount" style="margin-bottom: 18px;"></div>
       <div id="overview-quick-actions-mount"></div>
       <div id="overview-kpis-mount"></div>
       <div id="overview-charts-mount" style="margin-bottom: 24px;"></div>
@@ -76,6 +77,7 @@ export function renderOverview(container) {
     `;
 
     const postureMount       = container.querySelector('#overview-posture-mount');
+    const aiAdvisorMount     = container.querySelector('#overview-ai-advisor-mount');
     const quickActionsMount  = container.querySelector('#overview-quick-actions-mount');
     const kpisMount          = container.querySelector('#overview-kpis-mount');
     const chartsMount        = container.querySelector('#overview-charts-mount');
@@ -85,6 +87,48 @@ export function renderOverview(container) {
 
     // 1. Posture Banner
     renderPostureBanner(postureMount, scan || baselineScan);
+
+    // 1b. AI Security Advisor Card (Priority & Next Steps)
+    if (aiAdvisorMount) {
+      const active = scan || baselineScan;
+      aiAdvisorMount.innerHTML = `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 20px;border-left:4px solid var(--mint-500);">
+          <div>
+            <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--mint-500);letter-spacing:0.05em;">🤖 AI Security Advisor</div>
+            <div style="font-size:13.5px;color:var(--text-primary);margin-top:2px;">Get an instant executive risk summary, top priority fix, and recommended next steps.</div>
+          </div>
+          <button id="overview-ai-triage-btn" class="btn btn-primary" style="font-size:12.5px;min-height:40px;">✨ Analyze Scan &amp; Next Steps</button>
+          <div id="overview-ai-triage-out" style="display:none;width:100%;margin-top:6px;padding:12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-soft);font-size:13px;white-space:pre-line;line-height:1.55;"></div>
+        </div>
+      `;
+      const triageBtn = aiAdvisorMount.querySelector('#overview-ai-triage-btn');
+      const triageOut = aiAdvisorMount.querySelector('#overview-ai-triage-out');
+      triageBtn?.addEventListener('click', async () => {
+        triageBtn.disabled = true;
+        triageBtn.textContent = '⏳ Analyzing...';
+        triageOut.style.display = 'block';
+        triageOut.textContent = 'AI is prioritizing your findings...';
+        try {
+          const res = await api.aiScanSummary({
+            target_url: active.target_url || 'http://127.0.0.1:5000',
+            score: active.score ?? 100,
+            grade: active.grade || 'A',
+            counts: active.counts || {},
+            findings: (active.findings || []).slice(0, 8),
+          });
+          const formatted = (res.summary || '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/\b(Overall Risk|Fix First|Next Steps|Next step|Priority|Summary):/g, '<strong>$1:</strong>')
+            .replace(/\n/g, '<br/>');
+          triageOut.innerHTML = formatted;
+        } catch (err) {
+          triageOut.textContent = `AI analysis failed: ${err.message}`;
+        } finally {
+          triageBtn.disabled = false;
+          triageBtn.textContent = '✨ Analyze Scan & Next Steps';
+        }
+      });
+    }
 
     // 2. Quick Actions Bar (Run New Scan + View All Findings + View History)
     renderQuickActions(quickActionsMount, baselineScan);

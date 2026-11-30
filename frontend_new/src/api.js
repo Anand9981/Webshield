@@ -37,7 +37,24 @@ async function tryRefreshToken() {
   }
 }
 
+const _getCache = new Map();
+
+function _invalidateScanCache() {
+  _getCache.clear();
+}
+
 async function request(path, options = {}, retryOnAuth = true) {
+  const method = (options.method || 'GET').toUpperCase();
+  if (method === 'GET' && (path === '/api/scans' || /^\/api\/scans\/\d+$/.test(path))) {
+    const cached = _getCache.get(path);
+    const ttl = path === '/api/scans' ? 10000 : 30000;
+    if (cached && Date.now() - cached.ts < ttl) {
+      return cached.data;
+    }
+  } else if (method !== 'GET' && path.startsWith('/api/scan')) {
+    _invalidateScanCache();
+  }
+
   const url = `${getBaseUrl()}${path}`;
   const token = getAccessToken();
   const headers = {
@@ -70,7 +87,11 @@ async function request(path, options = {}, retryOnAuth = true) {
 
     const contentType = res.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
-      return await res.json();
+      const data = await res.json();
+      if (method === 'GET' && (path === '/api/scans' || /^\/api\/scans\/\d+$/.test(path))) {
+        _getCache.set(path, { ts: Date.now(), data });
+      }
+      return data;
     }
     return await res.text();
   } catch (err) {
@@ -159,6 +180,14 @@ export const api = {
 
   // AI Remediation
   aiFix: (payload) => request('/api/ai/fix', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  aiAsk: (payload) => request('/api/ai/ask', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  aiScanSummary: (payload) => request('/api/ai/scan-summary', {
     method: 'POST',
     body: JSON.stringify(payload),
   }),

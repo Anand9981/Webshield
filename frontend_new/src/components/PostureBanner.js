@@ -16,7 +16,7 @@ export function renderPostureBanner(container, scanData = null) {
   const timeStr = timestamp ? new Date(timestamp).toLocaleString() : 'No scan yet';
 
   container.innerHTML = `
-    <section class="hero-banner">
+    <section class="hero-banner" style="padding: 16px 26px; min-height: auto; margin-top: -14px;">
       <!-- Abstract Silk Ribbon Waves Background Flow -->
       <div class="hero-abstract-wave-wrap" aria-hidden="true">
         <svg class="hero-abstract-wave-svg" viewBox="0 0 1200 260" fill="none" preserveAspectRatio="none">
@@ -63,23 +63,23 @@ export function renderPostureBanner(container, scanData = null) {
         </svg>
       </div>
 
-      <div class="hero-text">
-        <div class="hero-tag">🛡️ Enterprise Defend &amp; Audit Engine</div>
-        <div class="hero-greeting">Welcome back,</div>
-        <h1 class="hero-title">${escapeHtml(userName)} <span>👋</span></h1>
-        <p class="hero-desc">
-          Your target environment is <strong>thoroughly audited and running securely</strong>. All security perimeters are operational.
+      <div class="hero-text" style="max-width: 100%; flex: 1; min-width: 0;">
+        <div class="hero-tag" style="margin-bottom: 10px;">🛡️ Defend &amp; Audit Engine</div>
+        <div class="hero-greeting" style="font-size: 13px;">Welcome back,</div>
+        <h1 class="hero-title" style="margin-bottom: 6px;">${escapeHtml(userName)} <span>👋</span></h1>
+        <p class="hero-desc" style="margin-bottom: 14px;">
+          Real-time vulnerability telemetry &amp; automated defense checks are <strong>active</strong>.
         </p>
-        
-        <div class="hero-pills-row">
-          <div class="status-pill">
+
+        <div class="hero-pills-row" style="display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto;">
+          <div class="status-pill" style="padding: 5px 11px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0;">
             <span class="status-dot"></span>
-            Posture: ${score}/100 (Grade ${grade} · ${gradeLabel})
+            Posture: ${score}/100 (Grade ${grade})
           </div>
-          <div class="meta-chip" style="font-family: var(--font-mono); font-size: 11.5px;">
-            <span>🎯</span> ${targetUrl}${reqCount > 0 ? ` (${reqCount} reqs)` : ''}
+          <div class="meta-chip" style="font-family: var(--font-mono); font-size: 11px; padding: 5px 10px; white-space: nowrap; flex-shrink: 0;">
+            <span>🎯</span> ${escapeHtml(targetUrl)}${reqCount > 0 ? ` (${reqCount})` : ''}
           </div>
-          <div class="meta-chip">
+          <div class="meta-chip" style="font-size: 11px; padding: 5px 10px; white-space: nowrap; flex-shrink: 0;">
             <span>🕒</span> ${timeStr}
           </div>
         </div>
@@ -93,9 +93,6 @@ export function renderPostureBanner(container, scanData = null) {
         <!-- Bottom Pedestal Platform -->
         <div class="pedestal-tier-bottom"></div>
         <div class="pedestal-tier-top"></div>
-
-        <!-- Futuristic 3D Orbit Ring -->
-        <div class="orbit-ring"></div>
 
         <!-- Floating 3D Emerald Shield Badge -->
         <div class="shield-float-anchor">

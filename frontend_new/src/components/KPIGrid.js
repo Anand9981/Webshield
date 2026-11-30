@@ -76,32 +76,40 @@ export function renderKPIGrid(container, counts = {}, scanData = null) {
     },
   ];
 
+  const icons = ['🛡️', '🚨', '⚠️', 'ℹ️', '⏱️'];
+
   container.innerHTML = `
     <section class="kpi-row kpi-row-5" aria-label="Key Performance Indicators">
-      ${cards.map((c, i) => `
-        <div class="kpi-card">
-          <div>
-            <div class="kpi-label">${c.label}</div>
-            <div class="kpi-val">${c.value}</div>
-            <div class="kpi-sub">
-              <span class="kpi-delta ${c.deltaClass}">${c.delta}</span>
-              <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">${c.sub}</span>
+      ${cards.map((c, i) => {
+        const pct = i === 4
+          ? (scanData ? 100 : 0)
+          : (totalFindings > 0 ? Math.round((Number(c.value) / totalFindings) * 100) : 0);
+        return `
+        <div class="kpi-card" style="display: flex; flex-direction: column; justify-content: space-between; padding: 12px 15px; line-height: 1.45;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+            <div>
+              <div class="kpi-label" style="font-size: 10.5px; font-weight: 600; margin-bottom: 4px;">${c.label}</div>
+              <div class="kpi-val" style="font-size: 22px; font-weight: 700; line-height: 1.2;">${c.value}</div>
+            </div>
+            <div style="width: 32px; height: 32px; border-radius: 9px; background: ${c.color}18; border: 1px solid ${c.color}33; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;">
+              ${icons[i]}
             </div>
           </div>
-          <div class="kpi-sparkline-wrap">
-            <svg class="kpi-sparkline" viewBox="0 0 90 42" aria-hidden="true">
-              <defs>
-                <linearGradient id="kpiSparkGrad${i}" x1="0" y1="0" x2="0" y2="42" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="${c.color}" stop-opacity="0.38"/>
-                  <stop offset="1" stop-color="${c.color}" stop-opacity="0.0"/>
-                </linearGradient>
-              </defs>
-              <path d="${c.spark} L 90 42 L 0 42 Z" fill="url(#kpiSparkGrad${i})"/>
-              <path d="${c.spark}" fill="none" stroke="${c.color}" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px;">
+            <div class="kpi-sub" style="margin: 0; gap: 6px; line-height: 1.4;">
+              <span class="kpi-delta ${c.deltaClass}" style="font-weight: 600;">${c.delta}</span>
+              <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">${c.sub}</span>
+            </div>
+            <span style="font-size: 11px; font-weight: 600; color: ${c.color}; white-space: nowrap; flex-shrink: 0;">${i === 4 ? (scanData ? 'Done' : '—') : `${pct}%`}</span>
+          </div>
+          <div style="margin-top: 8px;">
+            <div style="height: 6px; width: 100%; background: rgba(18, 44, 33, 0.08); border-radius: 999px; overflow: hidden;">
+              <div style="height: 100%; width: ${pct}%; background: ${c.color}; border-radius: 999px; transition: width 0.25s ease;"></div>
+            </div>
           </div>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </section>
   `;
 }

@@ -119,16 +119,30 @@ export function renderLedger(container, queryParams = {}) {
         return true;
       });
 
-      const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: 'application/json' });
+      const fmtSel = container.querySelector('#ledger-export-fmt');
+      const fmt = fmtSel ? fmtSel.value : 'json';
+      let content, mime, ext;
+      if (fmt === 'csv') {
+        const cols = ['finding_id', 'severity', 'confidence', 'category', 'title', 'endpoint', 'parameter', 'evidence', 'remediation'];
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        content = [cols.join(','), ...filtered.map(f => cols.map(c => esc(f[c])).join(','))].join('\n');
+        mime = 'text/csv;charset=utf-8;';
+        ext = 'csv';
+      } else {
+        content = JSON.stringify(filtered, null, 2);
+        mime = 'application/json';
+        ext = 'json';
+      }
+      const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `webshield-ledger-scan-${scan.scan_id}-filtered.json`;
+      a.download = `webshield-ledger-scan-${scan.scan_id}-filtered.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success(`Exported ${filtered.length} filtered finding(s) as JSON`);
+      toast.success(`Exported ${filtered.length} filtered finding(s) as ${ext.toUpperCase()}`);
     });
   }
 

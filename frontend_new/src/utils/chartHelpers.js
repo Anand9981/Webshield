@@ -56,16 +56,12 @@ export function buildSeverityDonut(findings = []) {
 
 export function buildCategoryStacked(findings = []) {
   const severities = ['Critical', 'High', 'Medium', 'Low', 'Info'];
-  
-  // Create mapping: category -> { severity -> count }
   const matrix = {};
-  for (const cat of ALL_CATEGORIES) {
-    matrix[cat] = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 };
-  }
 
   for (const f of findings) {
     const cat = f.category || 'Other';
-    const sev = f.severity || 'Info';
+    const rawSev = String(f.severity || 'Info').trim();
+    const sev = rawSev.charAt(0).toUpperCase() + rawSev.slice(1).toLowerCase();
     if (!matrix[cat]) {
       matrix[cat] = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 };
     }
@@ -74,15 +70,23 @@ export function buildCategoryStacked(findings = []) {
     }
   }
 
+  const activeCategories = Object.keys(matrix).sort((a, b) => {
+    const sumA = severities.reduce((acc, s) => acc + matrix[a][s], 0);
+    const sumB = severities.reduce((acc, s) => acc + matrix[b][s], 0);
+    return sumB - sumA;
+  });
+
+  const labels = activeCategories.length > 0 ? activeCategories : ['No Findings'];
   const datasets = severities.map(sev => ({
     label: sev,
-    data: ALL_CATEGORIES.map(cat => matrix[cat][sev] || 0),
+    data: activeCategories.length > 0 ? activeCategories.map(cat => matrix[cat][sev] || 0) : [0],
     backgroundColor: SEVERITY_COLORS[sev],
-    borderRadius: 3,
+    borderRadius: 4,
+    barThickness: 18,
   }));
 
   return {
-    labels: ALL_CATEGORIES,
+    labels,
     datasets,
   };
 }

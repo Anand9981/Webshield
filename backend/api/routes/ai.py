@@ -58,7 +58,7 @@ def _fallback_patch(finding: Dict[str, Any], tech_stack: str) -> Dict[str, str]:
             code = "@app.middleware('http')\nasync def security_headers(request, call_next):\n    res = await call_next(request)\n    res.headers['Content-Security-Policy'] = \"default-src 'self'\"\n    res.headers['X-Frame-Options'] = 'DENY'\n    res.headers['X-Content-Type-Options'] = 'nosniff'\n    return res"
         else:
             code = "@app.after_request\ndef add_security_headers(response):\n    response.headers['Content-Security-Policy'] = \"default-src 'self'\"\n    response.headers['X-Frame-Options'] = 'DENY'\n    response.headers['X-Content-Type-Options'] = 'nosniff'\n    response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'\n    return response"
-        expl = finding.get("remediation") or f"Harden your {stack} response headers and remove verbose server banners."
+        expl = f"{title} weakens browser-side defense-in-depth on your {stack} application. Applying the middleware patch below enforces strict security headers on every response."
 
     return {
         "explanation": expl,
@@ -66,6 +66,351 @@ def _fallback_patch(finding: Dict[str, Any], tech_stack: str) -> Dict[str, str]:
         "tech_stack": stack,
         "source": "builtin-advisor",
     }
+
+
+class AIScanSummaryRequest(BaseModel):
+    target_url: str
+    score: int = 100
+    grade: str = "A"
+    counts: Dict[str, int] = {}
+    findings: list[Dict[str, Any]] = []
+
+
+@router.post("/scan-summary")
+async def summarize_scan_with_ai(
+    req: AIScanSummaryRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Provide mature AI executive triage: what to focus on first and exact next steps."""
+    top_titles = [
+        f"- [{f.get('severity', 'Info')}] {f.get('title', 'Issue')} ({f.get('endpoint', '/')})"
+        for f in req.findings[:6]
+    ]
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if api_key and req.findings:
+        prompt = (
+            f"You are a principal AppSec advisor.\n"
+            f"Target: {req.target_url} | Score: {req.score}/100 (Grade {req.grade}) | Counts: {req.counts}\n"
+            f"Top Findings:\n" + "\n".join(top_titles) + "\n\n"
+            f"Provide a crisp, actionable response with:\n"
+            f"1) Overall Risk Summary (1-2 sentences)\n"
+            f"2) Fix First (which issue to prioritize first and why)\n"
+            f"3) Next 3 Steps (numbered action plan)."
+        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(url, json={"contents": [{"parts": [{"text": prompt}]}]})
+                if resp.status_code == 200:
+                    data = resp.json()
+                    text = data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+                    if text:
+                        return {"summary": text, "source": "gemini-2.0-flash"}
+        except Exception:
+            pass
+
+    if not req.findings:
+        return {
+            "summary": f"{req.target_url} scored {req.score}/100 (Grade {req.grade}) with 0 findings. Next step: verify with Crawl ON and query params, then export your PDF/HTML report.",
+            "source": "builtin-advisor",
+        }
+
+    first = req.findings[0]
+    summary = (
+        f"Overall Risk: {req.target_url} scored {req.score}/100 (Grade {req.grade}) with {len(req.findings)} finding(s).\n"
+        f"Fix First: [{first.get('severity', 'Medium')}] {first.get('title', 'Top issue')} on {first.get('endpoint', '/')}.\n"
+        f"Next Steps: 1) Open Vulnerability Ledger and apply the AI code patch for '{first.get('title', 'this issue')}'. "
+        f"2) Re-run Scan & Analyze. 3) Compare both scans in Fix Verification to confirm 0 regressions."
+    )
+    return {"summary": summary, "source": "builtin-advisor"}
+
+
+class AIAskRequest(BaseModel):
+    finding: Dict[str, Any]
+    question: str
+
+
+@router.post("/ask")
+async def ask_ai_about_finding(
+    req: AIAskRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Answer user questions about why a finding matters and how the fix keeps the app safe."""
+    title = req.finding.get("title", "this vulnerability")
+    category = req.finding.get("category", "General")
+    endpoint = req.finding.get("endpoint", "/")
+    question = req.question.strip() or "Why should I fix this and how does the fix keep my app safe?"
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if api_key:
+        prompt = (
+            f"You are a helpful application security mentor.\n"
+            f"Finding: {title} (Category: {category}, Endpoint: {endpoint})\n"
+            f"User Question: {question}\n"
+            f"Answer clearly in 3-4 concise sentences."
+        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(url, json={"contents": [{"parts": [{"text": prompt}]}]})
+                if resp.status_code == 200:
+                    data = resp.json()
+                    text = data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+                    if text:
+                        return {"answer": text, "source": "gemini-2.0-flash"}
+        except Exception:
+            pass
+
+    fallback = _smart_contextual_answer(req.finding, question)
+    return {"answer": fallback, "source": "builtin-advisor"}
+
+
+def _smart_contextual_answer(finding: Dict[str, Any], question: str) -> str:
+    """Generate a specific, context-aware answer based on the user's question and finding."""
+    title = finding.get("title", "this vulnerability")
+    category = finding.get("category", "General")
+    severity = finding.get("severity", "Medium")
+    endpoint = finding.get("endpoint", "/")
+    param = finding.get("parameter", "N/A")
+    remediation = finding.get("remediation", "Apply input validation and security hardening.")
+    q = question.lower()
+    cat = category.lower()
+
+    if any(w in q for w in ("kha", "kahan", "where", "lagana", "lagau", "add", "put", "place", "file", "page")):
+        if "header" in cat or "csp" in title.lower() or "cors" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"• FastAPI: Add it as `@app.middleware('http')` or `CORSMiddleware` in your main entry file (e.g. `main.py` / `app.py`) right after `app = FastAPI()`.\n"
+                f"• Flask: Add it inside `@app.after_request` in `app.py` (or `__init__.py`).\n"
+                f"• Express/Node: Add it as `app.use((req, res, next) => ...)` in `server.js` / `app.js` BEFORE your routes.\n"
+                f"• Nginx/Vercel/Netlify: Add `add_header` in `nginx.conf` or `headers` in `vercel.json` / `netlify.toml`."
+            )
+        if "cookie" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"Add `httponly=True, secure=True, samesite='Lax'` inside your **login / session-creation route** where `response.set_cookie(...)` (FastAPI/Flask) or `res.cookie(...)` (Express) is called."
+            )
+        if "xss" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"Add escaping in the **route/controller or HTML template** that renders `{endpoint}` (specifically where parameter `{param}` is inserted into HTML/JSX)."
+            )
+        if "sqli" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"Update the **database query function / repository** handling `{endpoint}` (parameter `{param}`), replacing f-strings/`+` with parameterized `?` / `:param` placeholders."
+            )
+        if "csrf" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"1) Backend: Enable CSRF middleware in your main `app.py` / `server.js`.\n"
+                f"2) Frontend/HTML: Include the hidden `<input type='hidden' name='csrf_token' ...>` or `X-CSRF-Token` header inside the `<form>` on `{endpoint}`."
+            )
+        return (
+            f"Where to add the patch for '{title}':\n"
+            f"Apply `{remediation}` in the **backend route/middleware** serving `{endpoint}` (e.g. `main.py` / `app.py` / `server.js`)."
+        )
+
+    if any(w in q for w in ("explain", "simple", "simply", "attack", "kya hai", "nuksan", "meaning")):
+        if "header" in cat or "csp" in title.lower():
+            return (
+                f"Simple Explanation: '{title}' on {endpoint} means the server is not telling the browser which scripts or frames are allowed. "
+                f"Real Attack: If an attacker injects a script or embeds your site in an invisible iframe (clickjacking), the browser has no policy to block it."
+            )
+        if "xss" in cat:
+            return (
+                f"Simple Explanation: On {endpoint} (param: {param}), user input is reflected back into the HTML page without escaping. "
+                f"Real Attack: An attacker can send a crafted link that runs JavaScript in a victim's browser to steal session cookies or tokens."
+            )
+        if "sqli" in cat:
+            return (
+                f"Simple Explanation: Parameter '{param}' on {endpoint} is passed into a database query unsafely. "
+                f"Real Attack: An attacker can manipulate the SQL query to dump user tables or bypass login."
+            )
+        return (
+            f"Simple Explanation: '{title}' ({severity} {category}) was detected on {endpoint}"
+            f"{f' (param: {param})' if param and param != 'N/A' else ''}. "
+            f"Real Attack: Attackers can probe this weakness to weaken browser/server defenses or extract sensitive behavior."
+        )
+
+    if any(w in q for w in ("next", "step", "verify", "kaise", "how to fix")):
+        return (
+            f"Next Steps for '{title}':\n"
+            f"1) Apply Fix: {remediation}\n"
+            f"2) Re-test: Run Scan & Analyze again on {endpoint}.\n"
+            f"3) Confirm: Open Fix Verification and check that '{title}' moves to Resolved with 0 regressions."
+        )
+
+    if any(w in q for w in ("priority", "prioritize", "first", "urgent", "impact", "kab")):
+        sev_low = severity.lower()
+        if sev_low in ("critical", "high"):
+            pts = "-20" if sev_low == "critical" else "-12"
+            return (
+                f"Priority: FIX FIRST ({severity}, {pts} posture pts). "
+                f"'{title}' on {endpoint} poses a direct exploitation risk and should be patched before deploying."
+            )
+        if sev_low == "medium":
+            return (
+                f"Priority: MEDIUM (-5 posture pts). Fix '{title}' on {endpoint} after any Critical/High issues, ideally before production release."
+            )
+        return (
+            f"Priority: LOW/INFO. '{title}' on {endpoint} is a hardening/awareness item — address it during routine security cleanup."
+        )
+
+    if any(w in q for w in ("why", "safe", "bachav", "protect")):
+        return (
+            f"Why Fix '{title}': Leaving {category} unpatched on {endpoint} allows automated scanners and attackers to exploit weak defaults. "
+            f"How It Stays Safe: {remediation} — this enforces strict boundaries so untrusted inputs cannot bypass your policy."
+        )
+
+    return (
+        f"Regarding '{title}' ({severity} {category} on {endpoint}): {remediation} "
+        f"Once applied, re-scan and verify in Fix Verification."
+    )
+
+
+class AIAskRequest(BaseModel):
+    finding: Dict[str, Any]
+    question: str
+
+
+@router.post("/ask")
+async def ask_ai_about_finding(
+    req: AIAskRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Answer user questions about why a finding matters and how the fix keeps the app safe."""
+    title = req.finding.get("title", "this vulnerability")
+    category = req.finding.get("category", "General")
+    endpoint = req.finding.get("endpoint", "/")
+    question = req.question.strip() or "Why should I fix this and how does the fix keep my app safe?"
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if api_key:
+        prompt = (
+            f"You are a helpful application security mentor.\n"
+            f"Finding: {title} (Category: {category}, Endpoint: {endpoint})\n"
+            f"User Question: {question}\n"
+            f"Answer clearly in 3-4 concise sentences."
+        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(url, json={"contents": [{"parts": [{"text": prompt}]}]})
+                if resp.status_code == 200:
+                    data = resp.json()
+                    text = data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+                    if text:
+                        return {"answer": text, "source": "gemini-2.0-flash"}
+        except Exception:
+            pass
+
+    fallback = _smart_contextual_answer(req.finding, question)
+    return {"answer": fallback, "source": "builtin-advisor"}
+
+
+def _smart_contextual_answer(finding: Dict[str, Any], question: str) -> str:
+    """Generate a specific, context-aware answer based on the user's question and finding."""
+    title = finding.get("title", "this vulnerability")
+    category = finding.get("category", "General")
+    severity = finding.get("severity", "Medium")
+    endpoint = finding.get("endpoint", "/")
+    param = finding.get("parameter", "N/A")
+    remediation = finding.get("remediation", "Apply input validation and security hardening.")
+    q = question.lower()
+    cat = category.lower()
+
+    if any(w in q for w in ("kha", "kahan", "where", "lagana", "lagau", "add", "put", "place", "file", "page")):
+        if "header" in cat or "csp" in title.lower() or "cors" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"• FastAPI: Add it as `@app.middleware('http')` or `CORSMiddleware` in your main entry file (e.g. `main.py` / `app.py`) right after `app = FastAPI()`.\n"
+                f"• Flask: Add it inside `@app.after_request` in `app.py` (or `__init__.py`).\n"
+                f"• Express/Node: Add it as `app.use((req, res, next) => ...)` in `server.js` / `app.js` BEFORE your routes.\n"
+                f"• Nginx/Vercel/Netlify: Add `add_header` in `nginx.conf` or `headers` in `vercel.json` / `netlify.toml`."
+            )
+        if "cookie" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"Add `httponly=True, secure=True, samesite='Lax'` inside your **login / session-creation route** where `response.set_cookie(...)` (FastAPI/Flask) or `res.cookie(...)` (Express) is called."
+            )
+        if "xss" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"Add escaping in the **route/controller or HTML template** that renders `{endpoint}` (specifically where parameter `{param}` is inserted into HTML/JSX)."
+            )
+        if "sqli" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"Update the **database query function / repository** handling `{endpoint}` (parameter `{param}`), replacing f-strings/`+` with parameterized `?` / `:param` placeholders."
+            )
+        if "csrf" in cat:
+            return (
+                f"Where to add the patch for '{title}':\n"
+                f"1) Backend: Enable CSRF middleware in your main `app.py` / `server.js`.\n"
+                f"2) Frontend/HTML: Include the hidden `<input type='hidden' name='csrf_token' ...>` or `X-CSRF-Token` header inside the `<form>` on `{endpoint}`."
+            )
+        return (
+            f"Where to add the patch for '{title}':\n"
+            f"Apply `{remediation}` in the **backend route/middleware** serving `{endpoint}` (e.g. `main.py` / `app.py` / `server.js`)."
+        )
+
+    if any(w in q for w in ("explain", "simple", "simply", "attack", "kya hai", "nuksan", "meaning")):
+        if "header" in cat or "csp" in title.lower():
+            return (
+                f"Simple Explanation: '{title}' on {endpoint} means the server is not telling the browser which scripts or frames are allowed. "
+                f"Real Attack: If an attacker injects a script or embeds your site in an invisible iframe (clickjacking), the browser has no policy to block it."
+            )
+        if "xss" in cat:
+            return (
+                f"Simple Explanation: On {endpoint} (param: {param}), user input is reflected back into the HTML page without escaping. "
+                f"Real Attack: An attacker can send a crafted link that runs JavaScript in a victim's browser to steal session cookies or tokens."
+            )
+        if "sqli" in cat:
+            return (
+                f"Simple Explanation: Parameter '{param}' on {endpoint} is passed into a database query unsafely. "
+                f"Real Attack: An attacker can manipulate the SQL query to dump user tables or bypass login."
+            )
+        return (
+            f"Simple Explanation: '{title}' ({severity} {category}) was detected on {endpoint}"
+            f"{f' (param: {param})' if param and param != 'N/A' else ''}. "
+            f"Real Attack: Attackers can probe this weakness to weaken browser/server defenses or extract sensitive behavior."
+        )
+
+    if any(w in q for w in ("next", "step", "verify", "kaise", "how to fix")):
+        return (
+            f"Next Steps for '{title}':\n"
+            f"1) Apply Fix: {remediation}\n"
+            f"2) Re-test: Run Scan & Analyze again on {endpoint}.\n"
+            f"3) Confirm: Open Fix Verification and check that '{title}' moves to Resolved with 0 regressions."
+        )
+
+    if any(w in q for w in ("priority", "prioritize", "first", "urgent", "impact", "kab")):
+        sev_low = severity.lower()
+        if sev_low in ("critical", "high"):
+            pts = "-20" if sev_low == "critical" else "-12"
+            return (
+                f"Priority: FIX FIRST ({severity}, {pts} posture pts). "
+                f"'{title}' on {endpoint} poses a direct exploitation risk and should be patched before deploying."
+            )
+        if sev_low == "medium":
+            return (
+                f"Priority: MEDIUM (-5 posture pts). Fix '{title}' on {endpoint} after any Critical/High issues, ideally before production release."
+            )
+        return (
+            f"Priority: LOW/INFO. '{title}' on {endpoint} is a hardening/awareness item — address it during routine security cleanup."
+        )
+
+    if any(w in q for w in ("why", "safe", "bachav", "protect")):
+        return (
+            f"Why Fix '{title}': Leaving {category} unpatched on {endpoint} allows automated scanners and attackers to exploit weak defaults. "
+            f"How It Stays Safe: {remediation} — this enforces strict boundaries so untrusted inputs cannot bypass your policy."
+        )
+
+    return (
+        f"Regarding '{title}' ({severity} {category} on {endpoint}): {remediation} "
+        f"Once applied, re-scan and verify in Fix Verification."
+    )
 
 
 @router.post("/fix")

@@ -137,7 +137,9 @@ export function renderSidebar(container, currentPath = '#/overview') {
 
       <!-- Bottom Section: Luxury Card & Footer -->
       <div class="ws-sidebar-bottom">
-        <div class="ws-sidebar-card">
+        ${(typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ws_promo_dismissed') === '1') ? '' : `
+        <div class="ws-sidebar-card" id="sidebar-promo-card" style="position: relative;">
+          <button type="button" id="sidebar-promo-close" aria-label="Dismiss" title="Dismiss" style="position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; border: none; background: rgba(18,44,33,0.08); color: var(--text-muted); cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center;">✕</button>
           <div class="ws-sidebar-card-shield">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
               <path d="M12 2L4 6v6.2c0 5.4 3.4 10.4 8 11.8 4.6-1.4 8-6.4 8-11.8V6l-8-4z" fill="#245A43"/>
@@ -148,6 +150,7 @@ export function renderSidebar(container, currentPath = '#/overview') {
           <p>Continuous AI-driven heuristic & vulnerability engine running.</p>
           <button class="btn-sidebar-audit" id="btn-quick-audit">Quick Audit →</button>
         </div>
+        `}
 
         <div class="ws-sidebar-footer">
           <span class="ws-sidebar-version">WebShield Enterprise v3.0</span>
@@ -161,10 +164,21 @@ export function renderSidebar(container, currentPath = '#/overview') {
   `;
 
   // Attach event handlers
+  const promoCard = container.querySelector('#sidebar-promo-card');
+  const promoCloseBtn = container.querySelector('#sidebar-promo-close');
+  const dismissPromo = () => {
+    if (promoCard) promoCard.remove();
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('ws_promo_dismissed', '1');
+  };
+  if (promoCloseBtn) {
+    promoCloseBtn.addEventListener('click', dismissPromo);
+  }
+
   const quickAuditBtn = container.querySelector('#btn-quick-audit');
   if (quickAuditBtn) {
     quickAuditBtn.addEventListener('click', (e) => {
       e.preventDefault();
+      dismissPromo();
       store.setState({ scanModalOpen: true });
     });
   }

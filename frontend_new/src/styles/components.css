@@ -667,24 +667,25 @@
   box-shadow: 0 3px 8px rgba(18, 44, 33, 0.10), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
 }
 
-/* Holographic 3D Orbit Ring */
+/* Holographic 3D Orbit Ring (aligned cleanly at pedestal base) */
 .orbit-ring {
   position: absolute;
-  top: 50%;
+  bottom: -44px;
   left: 50%;
-  width: 190px;
-  height: 70px;
-  border: 2px solid rgba(116, 198, 157, 0.85);
+  width: 156px;
+  height: 156px;
+  border: 2px dashed rgba(82, 183, 136, 0.75);
   border-radius: 50%;
-  transform: translate(-50%, -50%) rotateX(72deg) rotateY(15deg);
-  box-shadow: 0 0 14px rgba(82, 183, 136, 0.6), inset 0 0 14px rgba(82, 183, 136, 0.4);
-  animation: orbitFloat 5s ease-in-out infinite alternate;
+  transform: translate(-50%, 0) rotateX(74deg) rotateZ(0deg);
+  box-shadow: 0 0 12px rgba(82, 183, 136, 0.45), inset 0 0 10px rgba(82, 183, 136, 0.25);
+  animation: orbitFloat 10s linear infinite;
   pointer-events: none;
 }
 
 @keyframes orbitFloat {
-  0% { transform: translate(-50%, -52%) rotateX(72deg) rotateY(15deg); opacity: 0.8; }
-  100% { transform: translate(-50%, -46%) rotateX(70deg) rotateY(25deg); opacity: 1; }
+  0% { transform: translate(-50%, 0) rotateX(74deg) rotateZ(0deg); opacity: 0.85; }
+  50% { transform: translate(-50%, 0) rotateX(74deg) rotateZ(180deg); opacity: 1; }
+  100% { transform: translate(-50%, 0) rotateX(74deg) rotateZ(360deg); opacity: 0.85; }
 }
 
 /* 3D Emerald Shield Badge Container */

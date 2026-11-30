@@ -32,10 +32,17 @@ def is_cloud_environment() -> bool:
 
 
 def validate_url(url: str) -> str:
-    """Validate & normalize URL."""
+    """Validate & normalize URL (auto-prepends https:// for bare domains, http:// for localhost)."""
     url = url.strip()
     if not url:
         raise ValidationError("URL cannot be empty")
+
+    if "://" not in url:
+        lower = url.lower()
+        if lower.startswith(("localhost", "127.0.0.1", "0.0.0.0", "[::1]")):
+            url = f"http://{url}"
+        else:
+            url = f"https://{url}"
 
     parsed = urlparse(url)
     if not parsed.scheme or not parsed.netloc:

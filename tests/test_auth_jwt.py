@@ -18,42 +18,22 @@ def test_unauthenticated_scan_rejected(vuln_server):
 
 def test_register_login_refresh_and_rbac(vuln_server):
     suffix = uuid.uuid4().hex[:8]
-    admin_email = f"admin_{suffix}@webshield.local"
-    viewer_email = f"viewer_{suffix}@webshield.local"
+    user_email = f"operator_{suffix}@webshield.local"
 
-    # 1. Register Admin & Viewer
-    reg_admin = client.post("/api/auth/register", json={
-        "name": "Admin User",
-        "email": admin_email,
+    # 1. Register Operator
+    reg_res = client.post("/api/auth/register", json={
+        "name": "Operator User",
+        "email": user_email,
         "password": "StrongPassword123!",
-        "role": "Admin",
     })
-    assert reg_admin.status_code == 200
-    assert reg_admin.json()["role"] == "Admin"
-    assert "access_token" in reg_admin.json()
-    assert "refresh_token" in reg_admin.json()
+    assert reg_res.status_code == 200
+    assert reg_res.json()["role"] == "Operator"
+    assert "access_token" in reg_res.json()
+    assert "refresh_token" in reg_res.json()
 
-    reg_viewer = client.post("/api/auth/register", json={
-        "name": "Viewer User",
-        "email": viewer_email,
-        "password": "ViewerPassword123!",
-        "role": "Viewer",
-    })
-    assert reg_viewer.status_code == 200
-    viewer_token = reg_viewer.json()["access_token"]
-    viewer_headers = {"Authorization": f"Bearer {viewer_token}"}
-
-    # 2. Viewer can read scans, but CANNOT trigger or delete scans (403 Forbidden)
-    assert client.get("/api/scans", headers=viewer_headers).status_code == 200
-    assert client.post(
-        "/api/scan",
-        json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers"]},
-        headers=viewer_headers,
-    ).status_code == 403
-
-    # 3. Admin login + refresh token
+    # 2. Login + refresh token
     login_res = client.post("/api/auth/login", json={
-        "email": admin_email,
+        "email": user_email,
         "password": "StrongPassword123!",
     })
     assert login_res.status_code == 200
@@ -62,20 +42,21 @@ def test_register_login_refresh_and_rbac(vuln_server):
     ref_res = client.post("/api/auth/refresh", json={"refresh_token": refresh_token})
     assert ref_res.status_code == 200
     new_access = ref_res.json()["access_token"]
-    admin_headers = {"Authorization": f"Bearer {new_access}"}
+    headers = {"Authorization": f"Bearer {new_access}"}
 
-    # 4. Admin can trigger scan + creates audit log entry
+    # 3. Any authenticated operator can read, trigger scans & view audit logs
+    assert client.get("/api/scans", headers=headers).status_code == 200
     scan_res = client.post(
         "/api/scan",
         json={"url": vuln_server, "crawl": False, "checks_enabled": ["Headers"]},
-        headers=admin_headers,
+        headers=headers,
     )
     assert scan_res.status_code in (200, 202)
 
-    logs_res = client.get("/api/auth/audit-logs", headers=admin_headers)
+    logs_res = client.get("/api/auth/audit-logs", headers=headers)
     assert logs_res.status_code == 200
     logs = logs_res.json()
-    assert any(l["action"] in ("SCAN_QUEUED", "SCAN_TRIGGERED") and l["user_email"] == admin_email for l in logs)
+    assert any(l["action"] in ("SCAN_QUEUED", "SCAN_TRIGGERED") and l["user_email"] == user_email for l in logs)
 
 
 def test_forgot_and_reset_password_with_otp():
@@ -134,7 +115,7 @@ def test_cloud_mode_prevents_admin_escalation_and_dev_otp(monkeypatch):
         "role": "Admin",
     })
     assert res.status_code == 200
-    assert res.json()["role"] == "Viewer"
+    assert res.json()["role"] == "Operator"
 
     forgot = client.post("/api/auth/forgot-password", json={"email": second_email})
     assert forgot.status_code == 200

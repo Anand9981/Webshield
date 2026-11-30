@@ -2,9 +2,12 @@
 WebShield — HTTP Client
 Safe requests.Session wrapper with rate limiting & error handling.
 """
+import threading
 import time
 from typing import Optional, Dict
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from requests.exceptions import (
     RequestException, Timeout, TooManyRedirects, SSLError
 )
@@ -14,7 +17,7 @@ from backend.config.settings import (
 
 
 class HttpClient:
-    """Safe HTTP client with rate limiting and error handling."""
+    """Thread-safe HTTP client with connection pooling, retries, rate limiting & error handling."""
 
     def __init__(self, base_url: str, cookie: Optional[str] = None,
                  delay: float = DELAY, timeout: float = TIMEOUT,
@@ -24,10 +27,19 @@ class HttpClient:
         self.timeout = timeout
         self.insecure = insecure
         self.request_count = 0
+        self._lock = threading.Lock()
 
         self.session = requests.Session()
+        retry = Retry(total=1, backoff_factor=0.2, status_forcelist=[502, 503, 504], raise_on_status=False)
+        adapter = HTTPAdapter(pool_connections=20, pool_maxsize=20, max_retries=retry)
+        self.session.mount("http://", adapter)
+        self.session.mount("https://", adapter)
         self.session.max_redirects = MAX_REDIRECTS
-        self.session.headers.update({"User-Agent": USER_AGENT})
+        self.session.headers.update({
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7",
+            "Accept-Language": "en-US,en;q=0.9",
+        })
         if cookie:
             self.session.headers.update({"Cookie": cookie})
         if insecure:
@@ -62,7 +74,8 @@ class HttpClient:
                 verify=not self.insecure,
                 **kwargs
             )
-            self.request_count += 1
+            with self._lock:
+                self.request_count += 1
             return resp
         except Timeout:
             print(f"[!] Timeout: {url}")

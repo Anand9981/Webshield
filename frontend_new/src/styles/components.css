@@ -2018,12 +2018,25 @@
   border: 1px solid var(--border-soft);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 767px) {
+  .ws-modal-overlay {
+    align-items: flex-start !important;
+    overflow-y: auto !important;
+    padding: 16px 12px !important;
+    -webkit-overflow-scrolling: touch;
+  }
   .ws-login-modal {
     grid-template-columns: 1fr;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: auto 0;
   }
   .ws-login-left {
     display: none;
+  }
+  .ws-login-right {
+    padding: 24px 18px !important;
   }
 }
 

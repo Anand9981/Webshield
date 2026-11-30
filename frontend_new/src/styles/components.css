@@ -2551,3 +2551,114 @@
 .ws-notif-dropdown {
   width: 300px;
 }
+
+/* ============================================================================
+   Mobile SaaS Polish (<768px) — Dashboard, Scan, Fix Verify, History & All Pages
+   ============================================================================ */
+@media (max-width: 767px) {
+  .ws-main {
+    padding: 16px 14px 32px !important;
+  }
+
+  .card,
+  .chart-card {
+    padding: 16px !important;
+    border-radius: 14px;
+  }
+
+  /* Dashboard Banner */
+  .hero-banner {
+    margin-top: 0 !important;
+    padding: 18px 16px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+
+  .hero-graphic-stage {
+    display: none !important;
+  }
+
+  .hero-title {
+    font-size: 22px !important;
+  }
+
+  .hero-pills-row {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+  }
+
+  #overview-ai-advisor-mount .btn,
+  #overview-quick-actions-mount .btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  /* Dashboard 5 KPI Cards -> Clean 2-col + full-width 5th */
+  .kpi-row-5 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .kpi-row-5 .kpi-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Dashboard Charts */
+  .middle-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
+  .donut-layout-lg {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 16px !important;
+  }
+
+  /* General 12-col grids stack cleanly */
+  .grid-12 {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .grid-12 > [class*="col-"] {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Fix Verification 4 Diff KPI cards -> 2x2 grid */
+  #verify-diff-mount .grid-12 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  #verify-diff-mount .grid-12 .col-3 {
+    grid-column: span 1 !important;
+  }
+
+  #verify-selector-mount .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Scan & Analyze inputs & buttons */
+  .input,
+  .select {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  /* History & Notification dropdown */
+  .ws-notif-dropdown {
+    width: min(300px, calc(100vw - 24px));
+    right: -44px;
+  }
+
+  .hist-export-btn {
+    flex: 1 1 100%;
+    min-height: 42px;
+    justify-content: center;
+  }
+}

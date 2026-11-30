@@ -2699,3 +2699,17 @@
     justify-content: center;
   }
 }
+
+@media (max-width: 767px) {
+  .ws-gateway-status-pill {
+    display: none !important;
+  }
+
+  .card,
+  .card *,
+  .ws-drawer-body,
+  .ws-drawer-body * {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}

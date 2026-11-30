@@ -331,12 +331,12 @@ response.headers['Content-Security-Policy'] = "default-src 'self'"</code></pre>
     try {
       const res = await api.aiAsk({ finding, question: questionText });
       const formatted = escapeHtml(res.answer || '')
-        .replace(/`([^`]+)`/g, '<code style="background:var(--bg-subtle);padding:1px 5px;border-radius:4px;font-size:11.5px;">$1</code>')
+        .replace(/`([^`]+)`/g, '<code style="background:var(--bg-subtle);padding:1px 5px;border-radius:4px;font-size:11.5px;word-break:break-all;">$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\b(Priority|Simple Explanation|Real Attack|Next Steps|Why Fix[^:]*|How It Stays Safe|Where to add[^:]*|Regarding[^:]*):/g, '<strong>$1:</strong>')
         .replace(/\n/g, '<br/>');
       aiAskResult.innerHTML = `
-        <div style="padding: 12px 14px; border-radius: 8px; background: var(--bg-surface); border: 1px solid var(--border-soft); line-height: 1.65;">
-          <div style="font-size: 10px; font-weight: 700; color: var(--mint-500); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;">${escapeHtml(res.source || 'AI')}</div>
+        <div style="padding: 12px 14px; border-radius: 8px; background: var(--bg-surface); border: 1px solid var(--border-soft); line-height: 1.65; overflow-wrap: anywhere; word-break: break-word;">
           <div>${formatted}</div>
         </div>
       `;

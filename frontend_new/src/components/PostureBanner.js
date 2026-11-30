@@ -68,7 +68,7 @@ export function renderPostureBanner(container, scanData = null) {
         <div class="hero-greeting" style="font-size: 13px;">Welcome back,</div>
         <h1 class="hero-title" style="margin-bottom: 6px;">${escapeHtml(userName)} <span>👋</span></h1>
         <p class="hero-desc" style="margin-bottom: 14px;">
-          Real-time vulnerability telemetry &amp; automated defense checks are <strong>active</strong>.
+          Live security checks and posture monitoring are <strong>active</strong>.
         </p>
 
         <div class="hero-pills-row" style="display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto;">

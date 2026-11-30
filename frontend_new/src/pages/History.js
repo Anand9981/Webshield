@@ -21,9 +21,9 @@ export function renderHistory(container, queryParams = {}) {
 
   container.innerHTML = `
     <div class="card" style="margin-bottom: 20px;">
-      <h1 style="font-size: 22px; margin: 0 0 6px; font-family: var(--font-heading);">Audit Assessment History</h1>
+      <h1 style="font-size: 22px; margin: 0 0 6px; font-family: var(--font-heading);">Audit History</h1>
       <p style="color: var(--text-muted); font-size: 13px; margin: 0;">
-        Permanent archive of all authorized scans executed against local, staging, and API targets.
+        View, reload, or download past security scans.
       </p>
     </div>
 

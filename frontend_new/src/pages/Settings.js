@@ -19,9 +19,9 @@ export function renderSettings(container) {
 
   container.innerHTML = `
     <div class="card" style="margin-bottom: 24px;">
-      <h1 style="font-size: 22px; margin: 0 0 6px; font-family: var(--font-heading);">System Configuration &amp; Gateway Settings</h1>
+      <h1 style="font-size: 22px; margin: 0 0 6px; font-family: var(--font-heading);">Settings</h1>
       <p style="color: var(--text-muted); font-size: 13px; margin: 0;">
-        Manage appearance themes, font size, gateway connectivity, scanner defaults, and custom YAML detection rules.
+        Manage theme, font size, API connection, and scanner defaults.
       </p>
     </div>
 

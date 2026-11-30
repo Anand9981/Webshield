@@ -50,11 +50,11 @@ export function renderScanAnalyze(container, queryParams = {}) {
         <div>
           <h1 style="font-size: 22px; margin: 0 0 6px; font-family: var(--font-heading);">Scan &amp; Analyze</h1>
           <p style="color: var(--text-muted); font-size: 13px; margin: 0;">
-            Configure target parameters, select security analyzers, and launch an authorized vulnerability scan.
+            Enter a target URL, choose your checks, and run a security scan.
           </p>
         </div>
         <span class="status-pill" style="font-size: 11.5px;">
-          <span class="status-dot"></span> 8 Modular Analyzers
+          <span class="status-dot"></span> 12+ Security Checks
         </span>
       </div>
     </div>

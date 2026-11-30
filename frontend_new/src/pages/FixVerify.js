@@ -11,9 +11,9 @@ import { toast } from '../components/Toast.js';
 export function renderFixVerify(container) {
   container.innerHTML = `
     <div class="card" style="margin-bottom: 24px;">
-      <h1 style="font-size: 22px; margin-bottom: 6px;">Differential Fix & Verification Engine</h1>
+      <h1 style="font-size: 22px; margin-bottom: 6px;">Fix Verification</h1>
       <p style="color: var(--text-muted); font-size: 13px; margin: 0;">
-        Compare pre-patch baseline audit reports against post-patch verification rescans to calculate posture score deltas, verify resolved vulnerabilities, track persistent exposures, and alert on regression defects.
+        Compare two scans to see which issues are fixed, still open, or newly added.
       </p>
     </div>
 

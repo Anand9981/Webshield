@@ -147,7 +147,7 @@ export function renderSidebar(container, currentPath = '#/overview') {
             </svg>
           </div>
           <h5>Your Security<br>Our Priority</h5>
-          <p>Continuous AI-driven heuristic & vulnerability engine running.</p>
+          <p>Run a quick security check on your target.</p>
           <button class="btn-sidebar-audit" id="btn-quick-audit">Quick Audit →</button>
         </div>
         `}

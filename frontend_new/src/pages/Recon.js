@@ -14,9 +14,9 @@ export function renderRecon(container) {
 
   container.innerHTML = `
     <div class="card" style="margin-bottom: 24px;">
-      <h1 style="font-size: 22px; margin-bottom: 6px;">Passive Reconnaissance & Attack Surface</h1>
+      <h1 style="font-size: 22px; margin-bottom: 6px;">Recon &amp; Surface</h1>
       <p style="color: var(--text-muted); font-size: 13px; margin: 0;">
-        Passively fingerprint application technology stacks (web server, framework, language, database, CDN, WAF) and discover attack surfaces including HTML forms and client-side JavaScript endpoints.
+        Detect server tech stack, forms, and discovered endpoints.
       </p>
     </div>
 

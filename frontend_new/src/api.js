@@ -5,7 +5,10 @@
 import { store } from './store.js';
 
 function getBaseUrl() {
-  return '';
+  const envUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL)
+    ? import.meta.env.VITE_API_URL.replace(/\/+$/, '')
+    : '';
+  return envUrl;
 }
 
 function getAccessToken() {

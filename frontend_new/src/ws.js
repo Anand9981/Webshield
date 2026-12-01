@@ -14,9 +14,17 @@ class WebSocketClient {
     this.disconnect();
     this.scanId = scanId;
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const wsUrl = `${protocol}//${host}/ws/scan/${scanId}`;
+    const envUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL)
+      ? import.meta.env.VITE_API_URL.replace(/\/+$/, '')
+      : '';
+    let wsUrl;
+    if (envUrl) {
+      wsUrl = `${envUrl.replace(/^http/, 'ws')}/ws/scan/${scanId}`;
+    } else {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const host = window.location.host;
+      wsUrl = `${protocol}//${host}/ws/scan/${scanId}`;
+    }
 
     try {
       this.socket = new WebSocket(wsUrl);

@@ -15,9 +15,11 @@ const savedUser = (() => {
   }
 })();
 
-const defaultApiUrl = (typeof window !== 'undefined' && window.location?.origin)
-  ? window.location.origin
-  : 'http://127.0.0.1:8000';
+const envApiUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL)
+  ? import.meta.env.VITE_API_URL.replace(/\/+$/, '')
+  : '';
+const defaultApiUrl = envApiUrl
+  || ((typeof window !== 'undefined' && window.location?.origin) ? window.location.origin : 'http://127.0.0.1:8000');
 
 const initialState = {
   theme: storage.getItem('ws_theme') || 'light',

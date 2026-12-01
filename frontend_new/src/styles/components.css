@@ -2629,9 +2629,21 @@
   }
 
   .donut-layout-lg {
-    flex-direction: column !important;
+    flex-direction: row !important;
     align-items: center !important;
-    gap: 16px !important;
+    justify-content: space-between !important;
+    gap: 14px !important;
+  }
+
+  .donut-circle-wrap-lg {
+    width: 132px !important;
+    height: 132px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .donut-layout-lg .legend-list {
+    flex: 1;
+    min-width: 0;
   }
 
   /* General 12-col grids stack cleanly */

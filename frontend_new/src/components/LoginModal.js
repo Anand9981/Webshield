@@ -58,7 +58,7 @@ export function renderLoginModal(container, onClose = null) {
           </div>
 
           <!-- Sign In Form -->
-          <form id="ws-login-form" onsubmit="return false;">
+          <form id="ws-login-form">
             <div class="ws-login-field">
               <input type="email" id="login-email-input" class="input" placeholder="Email Id" value="${escapeHtml(currentUser.email || '')}" required />
             </div>
@@ -77,7 +77,7 @@ export function renderLoginModal(container, onClose = null) {
           </form>
 
           <!-- Sign Up Form -->
-          <form id="ws-signup-form" onsubmit="return false;" style="display: none;">
+          <form id="ws-signup-form" style="display: none;">
             <div class="ws-login-field">
               <input type="text" id="signup-name-input" class="input" placeholder="Full Name" required />
             </div>
@@ -102,7 +102,7 @@ export function renderLoginModal(container, onClose = null) {
           </form>
 
           <!-- Forgot Password Form -->
-          <form id="ws-forgot-form" onsubmit="return false;" style="display: none;">
+          <form id="ws-forgot-form" style="display: none;">
             <div class="ws-login-field">
               <input type="email" id="forgot-email-input" class="input" placeholder="Registered Email Id" value="${escapeHtml(currentUser.email || '')}" required />
             </div>

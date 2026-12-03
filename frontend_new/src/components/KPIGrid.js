@@ -43,8 +43,8 @@ export function renderKPIGrid(container, counts = {}, scanData = null) {
       value: critHigh,
       delta: critHigh > 0 ? `${critHigh} urgent` : 'None',
       deltaClass: critHigh > 0 ? 'delta-red' : 'delta-green',
-      sub: 'Immediate Action',
-      color: critHigh > 0 ? '#E63946' : '#52B788',
+      sub: `${crit} Crit · ${high} High`,
+      color: critHigh > 0 ? '#DC2626' : '#52B788',
       spark: 'M 0 32 Q 25 36, 50 16 T 70 22 T 90 8'
     },
     {

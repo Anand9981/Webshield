@@ -256,7 +256,8 @@ export function renderScanAnalyze(container, queryParams = {}) {
       allowedTargetsWrap.style.display = 'flex';
       allowedTargetsWrap.innerHTML = `<span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Quick Pick:</span>` +
         list.map((host) => {
-          const full = host.startsWith('localhost') || host.startsWith('127.0.0.1') ? `http://${host}` : `https://${host}`;
+          const isHttpOnly = host.startsWith('localhost') || host.startsWith('127.0.0.1') || host.endsWith('.vulnweb.com') || host === 'zero.webappsecurity.com';
+          const full = isHttpOnly ? `http://${host}` : `https://${host}`;
           return `<button type="button" class="btn btn-outline quick-target-chip" data-url="${full}" style="font-size: 11px; padding: 3px 9px; min-height: 28px;">${host}</button>`;
         }).join('');
       allowedTargetsWrap.querySelectorAll('.quick-target-chip').forEach((chip) => {
@@ -502,7 +503,11 @@ export function renderScanAnalyze(container, queryParams = {}) {
             settled = true;
             clearInterval(pollTimer);
             try {
-              const detail = await api.getScan(res.scan_id);
+              let detail = await api.getScan(res.scan_id);
+              for (let i = 0; i < 4 && detail?.status !== 'completed' && !cancelled; i++) {
+                await new Promise(r => setTimeout(r, 400));
+                detail = await api.getScan(res.scan_id);
+              }
               resolve(detail);
             } catch (e) {
               reject(e);
@@ -555,7 +560,13 @@ export function renderScanAnalyze(container, queryParams = {}) {
       progressPct.textContent = '100%';
       progressStatus.textContent = `✅ Scan Complete! ${fullScan.total_findings ?? fullScan.findings?.length ?? 0} findings discovered.`;
 
-      store.setState({ activeScan: fullScan });
+      api.invalidateScanCache?.();
+      const prevScans = store.getState().scans || [];
+      const mergedScans = [
+        fullScan,
+        ...prevScans.filter(s => (s.scan_id ?? s.id) !== fullScan.scan_id),
+      ];
+      store.setState({ activeScan: fullScan, scans: mergedScans });
       toast.success(`Scan complete! Redirecting to Dashboard...`);
 
       setTimeout(() => {

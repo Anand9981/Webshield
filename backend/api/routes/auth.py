@@ -6,11 +6,14 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
+
+from backend.core.limiter import limiter
 
 from backend.core.database import (
     count_users,
+    delete_user_by_id,
     get_user_by_email,
     get_user_by_id,
     create_user,
@@ -75,7 +78,8 @@ def _issue_tokens(user: dict) -> dict:
 
 
 @router.post("/register")
-def register_user(req: RegisterRequest, request: Request, background_tasks: BackgroundTasks):
+@limiter.limit("10/minute")
+def register_user(req: RegisterRequest, request: Request, response: Response, background_tasks: BackgroundTasks):
     """Register a new operator and return JWT tokens."""
     name = req.name.strip() or "Operator"
     email = req.email.strip().lower()
@@ -99,7 +103,8 @@ def register_user(req: RegisterRequest, request: Request, background_tasks: Back
 
 
 @router.post("/login")
-def login_or_register(req: LoginRequest, request: Request, background_tasks: BackgroundTasks):
+@limiter.limit("10/minute")
+def login_or_register(req: LoginRequest, request: Request, response: Response, background_tasks: BackgroundTasks):
     """Authenticate a registered operator and return Access + Refresh JWT."""
     email = req.email.strip().lower()
     password = req.password
@@ -167,6 +172,20 @@ def get_me(current_user: dict = Depends(get_current_user)):
     }
 
 
+@router.delete("/me")
+def delete_my_account(request: Request, current_user: dict = Depends(get_current_user)):
+    """Permanently delete the currently authenticated operator account."""
+    uid = current_user["id"]
+    email = current_user["email"]
+    ip = request.client.host if request.client else None
+    create_audit_log(uid, email, "ACCOUNT_DELETED", ip_address=ip)
+    if not delete_user_by_id(uid):
+        raise HTTPException(status_code=404, detail="Account not found.")
+    from backend.core.security import _USER_CACHE
+    _USER_CACHE.pop(uid, None)
+    return {"message": "Account deleted successfully."}
+
+
 @router.get("/audit-logs")
 def get_audit_logs(current_user: dict = Depends(get_current_user)):
     """List recent security audit logs."""
@@ -184,7 +203,8 @@ class ResetPasswordRequest(BaseModel):
 
 
 @router.post("/forgot-password")
-def forgot_password(req: ForgotPasswordRequest):
+@limiter.limit("5/minute")
+def forgot_password(req: ForgotPasswordRequest, request: Request, response: Response):
     """Generate a 6-digit OTP for password reset (10-minute expiry)."""
     email = req.email.strip().lower()
     user = get_user_by_email(email)
@@ -203,7 +223,8 @@ def forgot_password(req: ForgotPasswordRequest):
 
 
 @router.post("/reset-password")
-def reset_password(req: ResetPasswordRequest, request: Request):
+@limiter.limit("5/minute")
+def reset_password(req: ResetPasswordRequest, request: Request, response: Response):
     """Verify 6-digit OTP and set a new password."""
     email = req.email.strip().lower()
     otp = req.otp.strip()

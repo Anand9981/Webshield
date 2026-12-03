@@ -421,7 +421,13 @@ async function executeLiveAuditEngine({
     statusText.textContent = `✅ Audit Complete! ${fullDetail.findings?.length || 0} finding(s) on ${url}`;
 
     // Update global application store with REAL scan data
-    store.setState({ activeScan: fullDetail });
+    api.invalidateScanCache?.();
+    const prevScans = store.getState().scans || [];
+    const mergedScans = [
+      fullDetail,
+      ...prevScans.filter(s => (s.scan_id ?? s.id) !== fullDetail.scan_id),
+    ];
+    store.setState({ activeScan: fullDetail, scans: mergedScans });
     toast.success(`Audit Finished! ${fullDetail.findings?.length || 0} real findings recorded.`);
 
     if (onComplete) {

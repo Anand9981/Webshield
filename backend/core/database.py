@@ -3,6 +3,8 @@ WebShield — SQLAlchemy Persistence Layer (PostgreSQL / Supabase + SQLite fallb
 Tables: scans, findings, users, refresh_tokens, audit_logs
 """
 import os
+import threading
+import time
 from datetime import datetime, timezone
 from typing import List, Optional, Dict
 
@@ -20,6 +22,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
+from sqlalchemy.pool import NullPool
 
 from backend.config.settings import DATABASE_URL, DATA_DIR
 from backend.core.models import ScanResult
@@ -178,17 +181,50 @@ def _create_db_engine():
             connect_args={"check_same_thread": False},
             future=True,
         )
+    if "pooler.supabase.com" in DATABASE_URL:
+        if ":6543/" in DATABASE_URL:
+            return create_engine(
+                DATABASE_URL,
+                pool_size=2,
+                max_overflow=3,
+                pool_recycle=180,
+                connect_args={"prepare_threshold": None},
+                future=True,
+            )
+        return create_engine(
+            DATABASE_URL,
+            poolclass=NullPool,
+            future=True,
+        )
     return create_engine(
         DATABASE_URL,
-        pool_recycle=300,
-        pool_size=5,
-        max_overflow=10,
+        pool_recycle=180,
+        pool_pre_ping=True,
+        pool_size=3,
+        max_overflow=5,
         future=True,
     )
 
 
 engine = _create_db_engine()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+
+_CACHE_LOCK = threading.Lock()
+_LIST_SCANS_CACHE: tuple[float, List[Dict]] | None = None
+_SCAN_META_CACHE: Dict[int, tuple[float, Dict]] = {}
+_FINDINGS_CACHE: Dict[int, tuple[float, List[Dict]]] = {}
+
+
+def _invalidate_scan_cache(scan_id: int | None = None) -> None:
+    global _LIST_SCANS_CACHE
+    with _CACHE_LOCK:
+        _LIST_SCANS_CACHE = None
+        if scan_id is not None:
+            _SCAN_META_CACHE.pop(scan_id, None)
+            _FINDINGS_CACHE.pop(scan_id, None)
+        else:
+            _SCAN_META_CACHE.clear()
+            _FINDINGS_CACHE.clear()
 
 
 def init_db():
@@ -265,7 +301,9 @@ def create_pending_scan(target_url: str, started_at: str) -> int:
         session.add(scan_row)
         session.commit()
         session.refresh(scan_row)
-        return scan_row.id
+        sid = scan_row.id
+    _invalidate_scan_cache(sid)
+    return sid
 
 
 def set_scan_status(scan_id: int, status: str) -> None:
@@ -275,6 +313,7 @@ def set_scan_status(scan_id: int, status: str) -> None:
         if row:
             row.status = status
             session.commit()
+    _invalidate_scan_cache(scan_id)
 
 
 def update_scan_result(scan_id: int, result: ScanResult, status: str = "completed") -> None:
@@ -313,38 +352,65 @@ def update_scan_result(scan_id: int, result: ScanResult, status: str = "complete
             )
         session.commit()
     result.scan_id = scan_id
+    _invalidate_scan_cache(scan_id)
 
 
 def list_scans() -> List[Dict]:
-    """List all scans (newest first)."""
+    """List all scans (newest first, 15s TTL cache)."""
+    global _LIST_SCANS_CACHE
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        if _LIST_SCANS_CACHE and (now - _LIST_SCANS_CACHE[0]) < 15.0:
+            return _LIST_SCANS_CACHE[1]
     with SessionLocal() as session:
         rows = session.query(ScanRecord).order_by(ScanRecord.id.desc()).all()
-        return [r.to_dict() for r in rows]
+        data = [r.to_dict() for r in rows]
+    with _CACHE_LOCK:
+        _LIST_SCANS_CACHE = (now, data)
+    return data
 
 
 def get_scan(scan_id: int) -> Optional[Dict]:
-    """Get single scan metadata."""
+    """Get single scan metadata (cached 60s once completed)."""
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _SCAN_META_CACHE.get(scan_id)
+        if cached and (now - cached[0]) < 60.0:
+            return cached[1]
     with SessionLocal() as session:
         row = session.query(ScanRecord).filter(ScanRecord.id == scan_id).first()
-        return row.to_dict() if row else None
+        data = row.to_dict() if row else None
+    if data and data.get("status") == "completed":
+        with _CACHE_LOCK:
+            _SCAN_META_CACHE[scan_id] = (now, data)
+    return data
 
 
 def get_findings(scan_id: int) -> List[Dict]:
-    """Get all findings for a scan."""
+    """Get all findings for a scan (cached 60s when non-empty)."""
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _FINDINGS_CACHE.get(scan_id)
+        if cached and (now - cached[0]) < 60.0:
+            return cached[1]
     with SessionLocal() as session:
         rows = session.query(FindingRecord).filter(FindingRecord.scan_id == scan_id).all()
-        return [r.to_dict() for r in rows]
+        data = [r.to_dict() for r in rows]
+    if data:
+        with _CACHE_LOCK:
+            _FINDINGS_CACHE[scan_id] = (now, data)
+    return data
 
 
 def delete_scan(scan_id: int) -> bool:
-    """Delete scan + its findings."""
+    """Delete scan + its findings in bulk without loading child rows."""
     with SessionLocal() as session:
-        row = session.query(ScanRecord).filter(ScanRecord.id == scan_id).first()
-        if not row:
-            return False
-        session.delete(row)
+        session.query(FindingRecord).filter(FindingRecord.scan_id == scan_id).delete(synchronize_session=False)
+        deleted = session.query(ScanRecord).filter(ScanRecord.id == scan_id).delete(synchronize_session=False)
         session.commit()
-        return True
+    if deleted:
+        _invalidate_scan_cache(scan_id)
+    return bool(deleted)
 
 
 def get_user_by_email(email: str) -> Optional[Dict]:
@@ -381,6 +447,17 @@ def create_user(name: str, email: str, password_hash: str, salt: str, role: str 
         session.commit()
         session.refresh(user)
         return user.to_dict()
+
+
+def delete_user_by_id(user_id: int) -> bool:
+    """Delete an operator account by ID."""
+    with SessionLocal() as session:
+        row = session.query(UserRecord).filter(UserRecord.id == user_id).first()
+        if not row:
+            return False
+        session.delete(row)
+        session.commit()
+    return True
 
 
 def update_user_name(user_id: int, name: str) -> None:

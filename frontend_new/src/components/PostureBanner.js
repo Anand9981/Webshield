@@ -4,7 +4,7 @@
  */
 import { computePostureScore } from '../utils/chartHelpers.js';
 import { store } from '../store.js';
-import { escapeHtml } from '../utils/format.js';
+import { escapeHtml, formatDateTime } from '../utils/format.js';
 
 export function renderPostureBanner(container, scanData = null) {
   const userName = store.getState().user?.name || 'Operator';
@@ -13,7 +13,7 @@ export function renderPostureBanner(container, scanData = null) {
   const reqCount = scanData?.total_requests || (findings.length > 0 ? 18 : 0);
   const { score, grade, gradeLabel } = computePostureScore(findings);
   const timestamp = scanData?.finished_at || scanData?.started_at || scanData?.timestamp;
-  const timeStr = timestamp ? new Date(timestamp).toLocaleString() : 'No scan yet';
+  const timeStr = timestamp ? formatDateTime(timestamp) : 'No scan yet';
 
   container.innerHTML = `
     <section class="hero-banner" style="padding: 16px 26px; min-height: auto; margin-top: -14px;">

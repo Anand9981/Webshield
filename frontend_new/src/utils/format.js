@@ -22,6 +22,22 @@ export function formatDuration(sec) {
   return `${n.toFixed(1)}s`;
 }
 
+export function formatDateTime(isoStr) {
+  if (!isoStr) return '—';
+  let raw = String(isoStr).trim();
+  // Treat naive backend UTC timestamps (without Z or +HH:MM) as UTC
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(raw) && !/[Z+-]\d{0,2}:?\d{0,2}$/.test(raw)) {
+    raw = raw.replace(' ', 'T') + 'Z';
+  }
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+  return `${dd}/${mm}/${yyyy}, ${time}`;
+}
+
 export function truncate(str, maxLen = 40) {
   if (!str) return '';
   const s = String(str);

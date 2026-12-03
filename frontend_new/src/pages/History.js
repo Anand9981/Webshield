@@ -152,15 +152,23 @@ export function renderHistory(container, queryParams = {}) {
         },
         onDelete: async (scanId) => {
           if (!confirm(`Are you sure you want to permanently delete audit run #${scanId}?`)) return;
+          const prevScans = allScans;
+          allScans = allScans.filter(s => s.scan_id !== scanId);
+          checkedIds.delete(scanId);
+          store.setState({
+            scans: allScans,
+            activeScan: store.getState().activeScan?.scan_id === scanId ? null : store.getState().activeScan,
+          });
+          renderStatsStrip(allScans);
+          renderTable();
           try {
             await api.deleteScan(scanId);
-            checkedIds.delete(scanId);
             toast.info(`Deleted scan #${scanId}`);
-            if (store.getState().activeScan?.scan_id === scanId) {
-              store.setState({ activeScan: null });
-            }
-            loadHistory();
           } catch (err) {
+            allScans = prevScans;
+            store.setState({ scans: prevScans });
+            renderStatsStrip(allScans);
+            renderTable();
             toast.error(`Delete failed: ${err.message}`);
           }
         },
@@ -170,15 +178,21 @@ export function renderHistory(container, queryParams = {}) {
         },
         onClearAll: async () => {
           if (!confirm('Are you sure you want to delete ALL historical scans? This action cannot be undone.')) return;
+          const prevScans = allScans;
+          const ids = allScans.map(s => s.scan_id);
+          allScans = [];
+          checkedIds.clear();
+          store.setState({ activeScan: null, scans: [] });
+          renderStatsStrip(allScans);
+          renderTable();
           try {
-            for (const s of allScans) {
-              await api.deleteScan(s.scan_id);
-            }
-            checkedIds.clear();
-            store.setState({ activeScan: null, scans: [] });
+            await Promise.all(ids.map(id => api.deleteScan(id)));
             toast.success('All historical scans cleared');
-            loadHistory();
           } catch (err) {
+            allScans = prevScans;
+            store.setState({ scans: prevScans });
+            renderStatsStrip(allScans);
+            renderTable();
             toast.error(`Error clearing scans: ${err.message}`);
           }
         },
@@ -197,14 +211,21 @@ export function renderHistory(container, queryParams = {}) {
         onBulkDelete: async () => {
           if (checkedIds.size === 0) return;
           if (!confirm(`Delete ${checkedIds.size} selected scan(s)?`)) return;
+          const ids = Array.from(checkedIds);
+          const prevScans = allScans;
+          allScans = allScans.filter(s => !checkedIds.has(s.scan_id));
+          checkedIds.clear();
+          store.setState({ scans: allScans });
+          renderStatsStrip(allScans);
+          renderTable();
           try {
-            for (const id of checkedIds) {
-              await api.deleteScan(id);
-            }
-            toast.success(`Deleted ${checkedIds.size} scan(s)`);
-            checkedIds.clear();
-            loadHistory();
+            await Promise.all(ids.map(id => api.deleteScan(id)));
+            toast.success(`Deleted ${ids.length} scan(s)`);
           } catch (err) {
+            allScans = prevScans;
+            store.setState({ scans: prevScans });
+            renderStatsStrip(allScans);
+            renderTable();
             toast.error(`Bulk delete failed: ${err.message}`);
           }
         },

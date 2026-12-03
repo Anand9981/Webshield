@@ -3,9 +3,9 @@
  */
 
 export const SEVERITY_COLORS = {
-  Critical: '#E63946',
-  High: '#E76F51',
-  Medium: '#F4A261',
+  Critical: '#DC2626',
+  High: '#F97316',
+  Medium: '#EAB308',
   Low: '#52B788',
   Info: '#457B9D',
 };

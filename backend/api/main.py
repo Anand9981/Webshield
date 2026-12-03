@@ -81,6 +81,8 @@ async def security_hardening_middleware(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self'; "
@@ -97,8 +99,13 @@ async def security_hardening_middleware(request: Request, call_next):
 
 @app.on_event("startup")
 def on_startup():
-    """Initialize SQLite database tables on gateway startup."""
+    """Initialize database tables and warm connection pool + scan cache on startup."""
     init_db()
+    try:
+        from backend.core.database import list_scans
+        list_scans(limit=100)
+    except Exception:
+        pass
 
 
 @app.get("/api/health", tags=["Health"])

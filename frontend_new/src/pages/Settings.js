@@ -188,6 +188,9 @@ export function renderSettings(container) {
             <button id="reset-all-settings-btn" class="btn btn-ghost" style="color: var(--sev-critical); border-color: var(--sev-critical); font-size: 13px;">
               Reset All Settings
             </button>
+            <button id="delete-account-settings-btn" class="btn btn-ghost" style="color: #fff; background: var(--sev-critical); border-color: var(--sev-critical); font-size: 13px;">
+              🗑️ Delete Account
+            </button>
           </div>
         </div>
       </div>
@@ -307,5 +310,22 @@ export function renderSettings(container) {
     });
     toast.success('All settings reset to defaults');
     renderSettings(container);
+  });
+
+  // Delete Account
+  container.querySelector('#delete-account-settings-btn')?.addEventListener('click', async () => {
+    if (!confirm('Permanently delete your account? This cannot be undone.')) return;
+    try {
+      await api.deleteAccount();
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('ws_access_token');
+        localStorage.removeItem('ws_refresh_token');
+        localStorage.removeItem('ws_user');
+      }
+      store.setState({ user: null, loginModalOpen: true, loginModalMode: 'signup' });
+      toast.info('Account deleted successfully');
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete account');
+    }
   });
 }

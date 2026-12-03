@@ -2,7 +2,7 @@
  * WebShield — Audit History Table Component & Reports Repository
  */
 import { api } from '../api.js';
-import { formatDuration, escapeHtml } from '../utils/format.js';
+import { formatDuration, formatDateTime, escapeHtml } from '../utils/format.js';
 
 export function renderHistoryTable(
   container,
@@ -106,7 +106,7 @@ export function renderHistoryTable(
               const lowInfo = (s.low_info_count || 0);
               const total = s.total_findings ?? (s.findings_count || 0);
               const duration = formatDuration(s.duration_seconds ?? s.duration ?? 0);
-              const dateStr = (s.started_at || '').slice(0, 19).replace('T', ' ');
+              const dateStr = formatDateTime(s.started_at);
 
               return `
                 <tr class="history-scan-row" data-id="${s.scan_id}" style="
@@ -179,7 +179,7 @@ export function renderHistoryTable(
           <div>
             <h4 style="margin: 0 0 4px;">Reports Repository — Scan #${selectedScan.scan_id}</h4>
             <small style="color: var(--text-muted);">
-              ${escapeHtml(selectedScan.target_url)} · Score: ${selectedScan.score ?? 100}/100 · Date: ${(selectedScan.started_at || '').slice(0, 19).replace('T', ' ')}
+              ${escapeHtml(selectedScan.target_url)} · Score: ${selectedScan.score ?? 100}/100 · Date: ${formatDateTime(selectedScan.started_at)}
             </small>
           </div>
           <span class="pill pill-safe">Archived</span>

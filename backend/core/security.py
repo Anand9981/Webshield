@@ -4,6 +4,7 @@ WebShield — JWT Security, Password Hashing & Role-Based Access Control (RBAC)
 import hashlib
 import os
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Any
 
@@ -19,6 +20,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 bearer_scheme = HTTPBearer(auto_error=False)
+_USER_CACHE: Dict[int, tuple[float, Dict[str, Any]]] = {}
 
 
 def hash_password(password: str, salt: str) -> str:
@@ -100,7 +102,14 @@ def get_current_user(
         )
 
     user_id = int(payload["sub"])
-    user = get_user_by_id(user_id)
+    now_ts = time.monotonic()
+    cached = _USER_CACHE.get(user_id)
+    if cached and (now_ts - cached[0]) < 300.0:
+        user = cached[1]
+    else:
+        user = get_user_by_id(user_id)
+        if user:
+            _USER_CACHE[user_id] = (now_ts, user)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

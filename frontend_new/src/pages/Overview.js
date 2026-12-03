@@ -146,6 +146,25 @@ export function renderOverview(container) {
           renderDetailInspector(inspectorMount, null);
         });
       });
+    } else if (scan && scan.scan_id) {
+      remediationMount.innerHTML = `
+        <div class="card" style="padding: 36px 20px; text-align: center; margin-bottom: 24px; border-left: 4px solid var(--mint-500);">
+          <div style="font-size: 32px; margin-bottom: 10px;">✅</div>
+          <h3 style="font-size: 18px; color: var(--forest); margin-bottom: 6px;">No Vulnerabilities Found — Scan #${scan.scan_id}</h3>
+          <p style="color: var(--text-muted); font-size: 13.5px; max-width: 480px; margin: 0 auto 16px;">
+            Completed scan on <strong style="color: var(--forest);">${baselineScan.target_url}</strong> with 0 active findings.
+          </p>
+          <button id="overview-start-scan-btn" class="btn btn-primary" style="padding: 10px 24px; font-size: 14px;">
+            ⚡ Run New Scan
+          </button>
+        </div>
+      `;
+      const startBtn = remediationMount.querySelector('#overview-start-scan-btn');
+      if (startBtn) {
+        startBtn.addEventListener('click', () => {
+          router.navigate('#/scan');
+        });
+      }
     } else {
       remediationMount.innerHTML = `
         <div class="card empty-dashed" style="padding: 40px 20px; text-align: center; margin-bottom: 24px;">

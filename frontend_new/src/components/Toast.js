@@ -24,6 +24,7 @@ class ToastManager {
 
     this.toasts.push(toast);
     this.render();
+    this._recordNotification(message, type);
 
     // Auto-dismiss timer
     if (duration > 0) {
@@ -33,6 +34,32 @@ class ToastManager {
     }
 
     return id;
+  }
+
+  _recordNotification(message, type) {
+    try {
+      const msg = String(message || '').trim();
+      if (!msg) return;
+      const lower = msg.toLowerCase();
+      const noisy = ['copied', 'signed out', 'initiated', 'exporting', 'testing', 'reloading'];
+      if (noisy.some((word) => lower.includes(word))) return;
+
+      const important =
+        type === 'error' ||
+        type === 'warning' ||
+        /scan|vulnerab|finding|fix|verif|password|account|otp|delet|report|audit|welcome|signed in|created|updated|saved/i.test(msg);
+      if (!important) return;
+
+      const raw = localStorage.getItem('ws_notifications');
+      const prev = raw ? JSON.parse(raw) : [];
+      const list = Array.isArray(prev) ? prev : [];
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const next = [{ id: Date.now(), message: msg, type, time }, ...list].slice(0, 25);
+      localStorage.setItem('ws_notifications', JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent('ws:notifications', { detail: next }));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   success(msg, duration = 4000) {

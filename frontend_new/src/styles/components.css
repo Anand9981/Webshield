@@ -2729,3 +2729,9 @@
     white-space: nowrap;
   }
 }
+
+/* Hide browser native password reveal icon (Edge/IE) so only our toggle shows */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

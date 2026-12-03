@@ -44,10 +44,10 @@ export function renderHeader(container, pageTitle = 'Overview') {
         <button class="ws-icon-circle-btn ws-mobile-search-btn" id="mobile-search-toggle" title="Search" aria-label="Search">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </button>
-        <!-- Live Gateway Status Pill with Pulsating Radar Dot -->
-        <div class="ws-gateway-status-pill" id="header-gateway-status" title="FastAPI Gateway Status">
+        <!-- Live System Status Pill -->
+        <div class="ws-gateway-status-pill" id="header-gateway-status" title="Platform Service Status">
           <span class="ws-ping-dot" id="header-ping-dot"></span>
-          <span id="header-gateway-text">Gateway Active (Port 8000)</span>
+          <span id="header-gateway-text">System Status</span>
         </div>
 
         <!-- Notification Bell Icon with Dropdown -->
@@ -301,11 +301,11 @@ export function renderHeader(container, pageTitle = 'Overview') {
     const dotEl = container.querySelector('#header-ping-dot');
     if (!textEl || !dotEl) return;
 
-    api.health().then(res => {
-      textEl.textContent = `Gateway Active (Port 8000)`;
+    api.health().then(() => {
+      textEl.textContent = 'System Status';
       dotEl.style.background = 'var(--mint-500)';
     }).catch(() => {
-      textEl.textContent = `Gateway Offline`;
+      textEl.textContent = 'System Status';
       dotEl.style.background = 'var(--sev-critical)';
     });
   }

@@ -126,3 +126,9 @@ export class Store {
 export const store = new Store(initialState);
 applyTheme(initialState.theme);
 applyFontSize(initialState.fontSize);
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('ws:notifications', (e) => {
+    store.setState({ notifications: Array.isArray(e.detail) ? e.detail : [] });
+  });
+}

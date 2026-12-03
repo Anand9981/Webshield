@@ -173,7 +173,8 @@ async def trigger_scan(
     if req.async_mode:
         started_at = datetime.now(timezone.utc).isoformat()
         scan_id = create_pending_scan(clean_url, started_at)
-        create_audit_log(
+        background_tasks.add_task(
+            create_audit_log,
             user_id=current_user["id"],
             user_email=current_user["email"],
             action="SCAN_QUEUED",
@@ -192,14 +193,15 @@ async def trigger_scan(
     loop = asyncio.get_running_loop()
 
     def _cb(module: str, pct: int, message: str):
-        event_type = "scan_completed" if module == "done" else "check_started"
+        event_type = "saving" if module == "done" else "check_started"
+        safe_pct = 98 if module == "done" else pct
         payload = {
             "event": event_type,
             "module": module,
             "check": module,
-            "progress": pct,
-            "pct": pct,
-            "message": message,
+            "progress": safe_pct,
+            "pct": safe_pct,
+            "message": "Saving scan results..." if module == "done" else message,
         }
         asyncio.run_coroutine_threadsafe(broadcast_progress(channel_id, payload), loop)
 
@@ -331,18 +333,29 @@ def get_scan_detail(
 def remove_scan(
     scan_id: int,
     request: Request,
+    background_tasks: BackgroundTasks,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Delete a scan and its associated findings (audited)."""
     try:
-        meta = get_scan(scan_id)
+        from backend.core.database import _LIST_SCANS_CACHE, _SCAN_META_CACHE
+        target_label = f"scan#{scan_id}"
+        cached_meta = _SCAN_META_CACHE.get(scan_id)
+        if cached_meta:
+            target_label = cached_meta[1].get("target_url") or target_label
+        elif _LIST_SCANS_CACHE:
+            for item in _LIST_SCANS_CACHE[1]:
+                if item.get("id") == scan_id:
+                    target_label = item.get("target_url") or target_label
+                    break
         deleted = delete_scan(scan_id)
         if deleted:
-            create_audit_log(
+            background_tasks.add_task(
+                create_audit_log,
                 user_id=current_user["id"],
                 user_email=current_user["email"],
                 action="SCAN_DELETED",
-                target_url=meta.get("target_url") if meta else f"scan#{scan_id}",
+                target_url=target_label,
                 ip_address=request.client.host if request.client else None,
             )
     except Exception as exc:

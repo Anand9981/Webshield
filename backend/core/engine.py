@@ -48,11 +48,33 @@ def run_scan(config: ScanConfig,
                 if not config.cookie:
                     config.cookie = auth_cookie
 
-        # ===== Step 1: Baseline Fetch (Fast-Fail Reachability) =====
+        # ===== Step 1: Baseline Fetch (Retry + HTTP fallback for HTTP-only targets) =====
         if progress_callback:
             progress_callback("discovery", 2, "Connecting to target baseline...")
 
-        baseline_resp = client.get("/")
+        baseline_resp = None
+        for attempt in range(2):
+            baseline_resp = client.get("/")
+            if baseline_resp is not None:
+                break
+            if attempt == 0:
+                time.sleep(0.4)
+
+        if baseline_resp is None and config.url.startswith("https://"):
+            http_url = "http://" + config.url[len("https://"):]
+            http_client = HttpClient(
+                base_url=http_url,
+                cookie=config.cookie,
+                delay=config.delay,
+                timeout=config.timeout,
+                insecure=config.insecure,
+            )
+            fallback_resp = http_client.get("/")
+            if fallback_resp is not None:
+                baseline_resp = fallback_resp
+                client = http_client
+                config.url = http_url
+
         baseline_text = baseline_resp.text if baseline_resp else ""
 
         if baseline_resp is None:

@@ -48,9 +48,9 @@ function _invalidateScanCache() {
 
 async function request(path, options = {}, retryOnAuth = true) {
   const method = (options.method || 'GET').toUpperCase();
-  if (method === 'GET' && (path === '/api/scans' || /^\/api\/scans\/\d+$/.test(path))) {
+  if (method === 'GET' && (path === '/api/scans' || /^\/api\/scans\/\d+$/.test(path) || path.startsWith('/api/scans/compare') || path === '/api/allowed-targets')) {
     const cached = _getCache.get(path);
-    const ttl = path === '/api/scans' ? 10000 : 30000;
+    const ttl = path === '/api/scans' ? 30000 : 120000;
     if (cached && Date.now() - cached.ts < ttl) {
       return cached.data;
     }
@@ -91,7 +91,16 @@ async function request(path, options = {}, retryOnAuth = true) {
     const contentType = res.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       const data = await res.json();
-      if (method === 'GET' && (path === '/api/scans' || /^\/api\/scans\/\d+$/.test(path))) {
+      const isScanDetail = /^\/api\/scans\/\d+$/.test(path);
+      if (
+        method === 'GET' &&
+        (
+          path === '/api/scans' ||
+          (isScanDetail && data?.status === 'completed') ||
+          path.startsWith('/api/scans/compare') ||
+          path === '/api/allowed-targets'
+        )
+      ) {
         _getCache.set(path, { ts: Date.now(), data });
       }
       return data;
@@ -108,6 +117,7 @@ export const api = {
   health: () => request('/api/health'),
 
   // Scans
+  invalidateScanCache: () => _invalidateScanCache(),
   allowedTargets: () => request('/api/allowed-targets'),
   scan: (scanRequest) => request('/api/scan', {
     method: 'POST',
@@ -181,6 +191,7 @@ export const api = {
     body: JSON.stringify(payload),
   }),
   auditLogs: () => request('/api/auth/audit-logs'),
+  deleteAccount: () => request('/api/auth/me', { method: 'DELETE' }),
 
   // AI Remediation
   aiFix: (payload) => request('/api/ai/fix', {

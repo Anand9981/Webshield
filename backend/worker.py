@@ -19,15 +19,16 @@ async def run_scan_worker(scan_id: int, cfg: ScanConfig, channel_id: int = 0) ->
     set_scan_status(scan_id, "running")
 
     def _cb(module: str, pct: int, message: str):
-        event_type = "completed" if module == "done" else "check_started"
+        event_type = "saving" if module == "done" else "check_started"
+        safe_pct = 98 if module == "done" else pct
         payload = {
             "event": event_type,
             "scan_id": scan_id,
             "module": module,
             "check": module,
-            "progress": pct,
-            "pct": pct,
-            "message": message,
+            "progress": safe_pct,
+            "pct": safe_pct,
+            "message": "Saving scan results..." if module == "done" else message,
         }
         asyncio.run_coroutine_threadsafe(broadcast_progress(scan_id, payload), loop)
         if channel_id != scan_id:

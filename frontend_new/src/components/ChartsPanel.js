@@ -194,9 +194,10 @@ export function renderChartsPanel(container, findings = []) {
             stacked: true,
             grid: { display: false },
             ticks: {
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
+              autoSkip: false,
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 10.5, weight: '600' },
               color: '#52665C',
-              maxRotation: barData.labels.length > 5 ? 30 : 0,
+              maxRotation: barData.labels.length > 4 ? 28 : 0,
               minRotation: 0
             }
           },
